@@ -1,0 +1,814 @@
+<!--
+=================================================================
+ WardRound AI · 落地页
+ 路径：c:\Users\MURASAME\Desktop\Android app\landing-page\
+=================================================================
+
+[启动方法] 直接双击 index.html 用浏览器打开即可。
+
+[截图要求] 1080×2400 像素（竖屏），或 720×1600。
+  截图时关闭手机状态栏，启用开发者选项"显示布局边界"可对齐元素。
+  把以下 9 张图按命名放入 images/ 目录：
+
+    1. screenshot-home.png             首页：今日查房患者列表
+    2. screenshot-recording.png        实时录音+实时转写+紧张度指示器
+    3. screenshot-patient-timeline.png 患者时间轴
+    4. screenshot-conflict-list.png    冲突事件列表
+    5. screenshot-conflict-detail.png  冲突事件详情（情绪+声学+文本）
+    6. screenshot-calendar.png         按日期浏览
+    7. screenshot-round-review.png     查房回顾
+    8. screenshot-settings.png         系统设置
+    9. screenshot-record-edit.png      AI 一键生成病程（王继文 13床）
+
+  [耳机配图]
+    headset-nanoplus.png              讯飞 iFLYBuds Nano+ 会议耳麦（流程第 2 步）
+
+  [项目文档]
+    docs/viewer.html#developer        开发者文档（DEVELOPER.md，渲染版）
+    docs/viewer.html#changelog        更新日志（CHANGELOG.md，渲染版）
+    docs/DEVELOPER.md / docs/CHANGELOG.md    文档副本（与 WardRoundApp 源文件同步）
+    文档使用 marked.js CDN 动态渲染，需通过 http://localhost:8765/ 访问
+    （file:// 协议下 fetch() 会因 CORS 限制失败）
+
+  [占位机制] 任意图片缺失时，CSS 会显示一个带图标的占位框，
+             不会让页面崩溃。可逐张替换调试。
+
+[配色对照] 完全采用 app Color.kt v2 中的色值：
+  --primary    #2C9A9B  /  --primary-dark #1A7A7B
+  --danger     #C1665B  /  --warning  #E8A838
+  --success    #43A047  /  --bg       #FAF8F5
+=================================================================
+-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WardRound AI · AI 智能查房助手</title>
+    <meta name="description" content="基于多模型融合的医疗查房 AI 助手：讯飞 iFLYBuds Nano+ 实时录音转写、智能冲突检测、一键生成病程记录，专为临床医生打造。">
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- ========== 顶部导航 ========== -->
+<header class="nav">
+    <div class="nav-inner">
+        <a href="#hero" class="brand">
+            <span class="brand-mark">WardRound AI</span>
+            <span class="brand-sub">智能查房</span>
+        </a>
+        <nav class="nav-links">
+            <a href="#features">核心功能</a>
+            <a href="#workflow">完整流程</a>
+            <a href="#tech">技术架构</a>
+            <a href="#hardware">硬件合作</a>
+            <a href="#screens">界面预览</a>
+            <a href="#users">应用场景</a>
+            <a href="#about">关于</a>
+        </nav>
+        <a href="#download" class="nav-cta">立即下载</a>
+    </div>
+</header>
+
+<!-- ========== Hero 主视觉 ========== -->
+<section id="hero" class="hero">
+    <div class="hero-bg">
+        <div class="blob blob-1"></div>
+        <div class="blob blob-2"></div>
+        <div class="blob blob-3"></div>
+    </div>
+    <div class="hero-inner">
+        <div class="hero-copy">
+            <span class="eyebrow">
+                <span class="dot"></span>
+                专为临床医生打造的 AI 查房助手
+            </span>
+            <h1 class="hero-title">
+                让<span class="grad-blue">录音</span>变成 <span class="grad-blue">病程记录</span><br>
+                <span class="slogan-line-2">让<span class="grad-red">冲突风险</span>无处藏身</span>
+            </h1>
+            <p class="hero-sub">
+                讯飞 iFLYBuds Nano+ 实时转写 · 多模型融合冲突检测 · DeepSeek 一键生成病程
+            </p>
+            <div class="hero-cta">
+                <a href="#download" class="btn btn-primary">
+                    <span>免费下载 APK</span>
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M5 12h14m-7-7l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </a>
+                <a href="#workflow" class="btn btn-ghost">
+                    <svg viewBox="0 0 24 24" width="18" height="18"><path fill="currentColor" d="M8 5v14l11-7z"/></svg>
+                    <span>查看演示</span>
+                </a>
+            </div>
+            <div class="hero-stats">
+                <div class="stat"><b>4 层</b><span>冲突检测融合</span></div>
+                <div class="stat"><b>3 模型</b><span>本地 AI 推理</span></div>
+                <div class="stat"><b>&lt; 1.5s</b><span>讯飞 ASR 实时转写</span></div>
+                <div class="stat"><b>10+</b><span>专业领域术语库</span></div>
+            </div>
+        </div>
+
+        <div class="hero-phone" id="heroPhone">
+            <div class="phone-frame">
+                <div class="phone-notch"></div>
+                <div class="phone-screen">
+                    <img src="images/screenshot-recording.png" alt="WardRound AI App 实时录音界面" loading="eager"
+                         onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#127908;</div><div class=\'placeholder-text\'>实时录音<br>实时转写</div></div>'">
+                </div>
+            </div>
+            <div class="phone-shadow"></div>
+            <div class="floating-card card-segment">
+                <div class="card-icon">&#127908;</div>
+                <div class="card-text">
+                    <div class="card-title">录音中 02:34</div>
+                    <div class="card-desc">已切 5 段 · 转写已连接</div>
+                </div>
+            </div>
+            <div class="floating-card card-tension">
+                <div class="card-icon warn">&#9888;&#65039;</div>
+                <div class="card-text">
+                    <div class="card-title">疑似冲突</div>
+                    <div class="card-desc">情绪激动 + 关键词命中</div>
+                </div>
+            </div>
+            <div class="floating-card card-ai">
+                <div class="card-icon ai">&#10024;</div>
+                <div class="card-text">
+                    <div class="card-title">AI 已生成</div>
+                    <div class="card-desc">病程记录草稿就绪</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 客户/信任标识 ========== -->
+<section class="trust">
+    <div class="trust-inner">
+        <div class="trust-label">适配国内主流医疗场景</div>
+        <div class="trust-logos">
+            <span>三甲医院查房</span>
+            <span>·</span>
+            <span>住院医师规范化培训</span>
+            <span>·</span>
+            <span>医患沟通质量评估</span>
+            <span>·</span>
+            <span>医疗纠纷预警</span>
+            <span>·</span>
+            <span>病历质控</span>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 核心功能 ========== -->
+<section id="features" class="features">
+    <div class="section-head">
+        <span class="section-tag">核心功能</span>
+        <h2 class="section-title">三件事，重新定义查房效率</h2>
+        <p class="section-desc">从录音到病程到风险防控，全流程 AI 赋能</p>
+    </div>
+    <div class="feature-grid">
+        <article class="feature-card feature-blue">
+            <div class="feature-icon">
+                <svg viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.42 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.3 6-6.72h-1.7z"/></svg>
+            </div>
+            <h3>讯飞 iFLYBuds Nano+ 实时转写</h3>
+            <p>深度适配讯飞 iFLYBuds Nano+ 会议耳机，搭配讯飞 ASR 引擎实现查房对话毫秒级转写。深色沉浸式录音界面，让医生专注诊疗。</p>
+            <ul>
+                <li>蓝牙 5.2 + SPP 双通道稳定连接</li>
+                <li>三麦克风通话降噪 · 45dB 环境降噪</li>
+                <li>深色录音界面 + 波形动画</li>
+                <li>支持法律、医疗等十大专业术语识别</li>
+            </ul>
+        </article>
+        <article class="feature-card feature-red">
+            <div class="feature-icon">
+                <svg viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M12 2L1 21h22L12 2zm0 3.84L19.53 19H4.47L12 5.84zM11 16h2v2h-2zm0-6h2v4h-2z"/></svg>
+            </div>
+            <h3>多模型融合冲突检测</h3>
+            <p>音量层、文本层、情感层、事件层四层融合的实时冲突预警系统。从声学特征到语义理解全方位识别医患冲突风险。</p>
+            <ul>
+                <li>四级告警：正常 · 关注 · 疑似 · 严重</li>
+                <li>PANNs 声学事件识别（527 类）</li>
+                <li>emotion2vec 语音情感识别</li>
+                <li>ALBERT 语义冲突分类</li>
+            </ul>
+        </article>
+        <article class="feature-card feature-green">
+            <div class="feature-icon">
+                <svg viewBox="0 0 24 24" width="32" height="32"><path fill="currentColor" d="M14 2H6c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V8l-6-6zm-1 7V3.5L18.5 9H13z"/></svg>
+            </div>
+            <h3>DeepSeek 一键生成病程</h3>
+            <p>录音结束后调用 DeepSeek 大模型，根据查房对话自动生成规范化病程记录。医生只需审核微调，效率提升 80%。</p>
+            <ul>
+                <li>符合病历书写规范的格式输出</li>
+                <li>支持患者个性化信息插入</li>
+                <li>医学术语自动归一化</li>
+            </ul>
+        </article>
+    </div>
+</section>
+
+<!-- ========== 完整功能流 ========== -->
+<section id="workflow" class="workflow">
+    <div class="section-head">
+        <span class="section-tag">完整流程</span>
+        <h2 class="section-title">5 步完成一次查房记录</h2>
+        <p class="section-desc">从连接讯飞 iFLYBuds Nano+ 到生成病程，全程不超过 10 分钟</p>
+    </div>
+
+    <div class="flow">
+        <div class="flow-step">
+            <div class="flow-num">01</div>
+            <div class="flow-phone">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-home.png" alt="首页：今日查房患者列表"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128203;</div><div class=\'placeholder-text\'>首页<br>患者列表</div></div>'">
+                    </div>
+                </div>
+            </div>
+            <div class="flow-info">
+                <h3>打开 App · 选择患者</h3>
+                <p>首页深绿摘要卡 + 暖白卡片背景，圆形头像患者卡一目了然。支持左滑删除、顶部日期切换、底部一键"开始查房"。</p>
+                <div class="flow-tag">首页 / Home</div>
+            </div>
+        </div>
+
+        <div class="flow-step reverse">
+            <div class="flow-num">02</div>
+            <div class="flow-phone">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/headset-nanoplus.png" alt="讯飞 iFLYBuds Nano+ 智能会议耳麦"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#127908;</div><div class=\'placeholder-text\'>讯飞 iFLYBuds<br>Nano+ 会议耳麦</div></div>'">
+                    </div>
+                </div>
+            </div>
+            <div class="flow-info">
+                <h3>连接讯飞 iFLYBuds Nano+</h3>
+                <p>通过系统蓝牙配对讯飞 iFLYBuds Nano+ 会议耳麦，App 自动识别并初始化 SPP 通道。状态栏实时显示连接质量、电量、讯飞 ASR 转写服务状态。</p>
+                <div class="flow-tag">硬件接入 · 讯飞开放平台</div>
+            </div>
+        </div>
+
+        <div class="flow-step">
+            <div class="flow-num">03</div>
+            <div class="flow-phone">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-recording.png" alt="实时录音与转写"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#127908;</div><div class=\'placeholder-text\'>实时录音<br>实时转写</div></div>'">
+                    </div>
+                </div>
+            </div>
+            <div class="flow-info">
+                <h3>开始录音 · 实时转写</h3>
+                <p>点按录音键进入深色沉浸模式，动态波形实时跳动。对话实时上屏，紧张度指示器（绿/琥珀/红）随时提示风险信号。</p>
+                <div class="flow-tag">实时 ASR + 冲突检测</div>
+            </div>
+        </div>
+
+        <div class="flow-step reverse">
+            <div class="flow-num">04</div>
+            <div class="flow-phone">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-conflict-detail.png" alt="冲突事件详情"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#9888;&#65039;</div><div class=\'placeholder-text\'>冲突详情<br>情绪+声学+文本</div></div>'">
+                    </div>
+                </div>
+            </div>
+            <div class="flow-info">
+                <h3>冲突预警 · 详情回溯</h3>
+                <p>检测到冲突事件后，可点击时间轴中的告警节点查看详情：触发时刻、情绪曲线、声学事件、关键词命中、AI 综合判定的冲突等级。</p>
+                <div class="flow-tag">冲突事件回溯</div>
+            </div>
+        </div>
+
+        <div class="flow-step">
+            <div class="flow-num">05</div>
+            <div class="flow-phone">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-record-edit.png" alt="AI 一键生成病程记录"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128221;</div><div class=\'placeholder-text\'>病程编辑<br>一键生成</div></div>'">
+                    </div>
+                </div>
+            </div>
+            <div class="flow-info">
+                <h3>AI 一键生成病程</h3>
+                <p>以王继文（13床）为例：3 分 18 秒查房录音 → DeepSeek 1.5 秒生成"今日一般情况 / 主诉变化 / 查体 / 辅助检查 / 定位诊断 / 定性诊断 / 鉴别诊断 / 康复目标 / 上级医师意见"9 大字段。医生可逐条回听、修改、确认归档。</p>
+                <div class="flow-tag">9 字段病程 · 1.5s 生成</div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 技术架构 ========== -->
+<section id="tech" class="tech">
+    <div class="section-head">
+        <span class="section-tag">技术架构</span>
+        <h2 class="section-title">多模型融合的端云协同 AI</h2>
+        <p class="section-desc">本地推理保隐私，云端 LLM 提质量</p>
+    </div>
+
+    <div class="tech-diagram">
+        <div class="tech-layer tech-cloud">
+            <div class="tech-layer-title">云端 LLM 层</div>
+            <div class="tech-card tech-deepseek">
+                <div class="tech-card-icon">&#129302;</div>
+                <h4>DeepSeek 大模型</h4>
+                <p>病程记录生成 · 医学术语归一化 · 文本润色</p>
+                <span class="tech-size">API 调用</span>
+            </div>
+        </div>
+
+        <div class="tech-arrow">&#8595; 数据回传 &#8595;</div>
+
+        <div class="tech-layer tech-edge">
+            <div class="tech-layer-title">本地 AI 推理层（设备端）</div>
+            <div class="tech-grid">
+                <div class="tech-card">
+                    <div class="tech-card-icon">&#127908;</div>
+                    <h4>音量层 RMS</h4>
+                    <p>原始音频音量监测<br>基础响度突变检测</p>
+                    <span class="tech-size">0 额外开销</span>
+                </div>
+                <div class="tech-card">
+                    <div class="tech-card-icon">&#127926;</div>
+                    <h4>事件层 PANNs CNN6</h4>
+                    <p>527 类声学事件识别<br>摔门/争吵/哭泣/异常音</p>
+                    <span class="tech-size">TFLite ~20MB</span>
+                </div>
+                <div class="tech-card">
+                    <div class="tech-card-icon">&#128522;</div>
+                    <h4>情感层 emotion2vec</h4>
+                    <p>语音情感多分类<br>愤怒/焦虑/平静/激动</p>
+                    <span class="tech-size">ONNX INT8 ~86MB</span>
+                </div>
+                <div class="tech-card">
+                    <div class="tech-card-icon">&#128172;</div>
+                    <h4>文本层 ALBERT</h4>
+                    <p>中文语义冲突分类<br>正常/投诉/威胁</p>
+                    <span class="tech-size">TFLite ~16MB</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="tech-arrow">&#8593; 特征融合 &#8593;</div>
+
+        <div class="tech-layer tech-fusion">
+            <div class="tech-layer-title">冲突检测融合引擎</div>
+            <div class="tech-fusion-row">
+                <div class="fusion-badge fb-normal">正常</div>
+                <div class="fusion-line"></div>
+                <div class="fusion-badge fb-attention">关注 &le; 22</div>
+                <div class="fusion-line"></div>
+                <div class="fusion-badge fb-suspected">疑似 &le; 40</div>
+                <div class="fusion-line"></div>
+                <div class="fusion-badge fb-severe">严重 &gt; 40</div>
+            </div>
+            <p class="tech-fusion-note">四级阈值 · 多源加权 · 时间窗口聚合 · 降噪去抖</p>
+        </div>
+    </div>
+
+    <div class="tech-highlights">
+        <div class="tech-hl">
+            <div class="tech-hl-num">4 层</div>
+            <div class="tech-hl-label">特征融合</div>
+        </div>
+        <div class="tech-hl">
+            <div class="tech-hl-num">150ms</div>
+            <div class="tech-hl-label">PANNs 推理周期</div>
+        </div>
+        <div class="tech-hl">
+            <div class="tech-hl-num">10+</div>
+            <div class="tech-hl-label">专业领域术语</div>
+        </div>
+        <div class="tech-hl">
+            <div class="tech-hl-num">讯飞 ASR</div>
+            <div class="tech-hl-label">端到端中文转写</div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 硬件合作伙伴：讯飞 iFLYBuds Nano+ ========== -->
+<section class="hardware">
+    <div class="hardware-inner">
+        <div class="hardware-copy">
+            <span class="section-tag">硬件合作伙伴</span>
+            <h2 class="section-title">讯飞 iFLYBuds Nano+<br>会议级录音转写硬件</h2>
+            <p class="section-desc">由科大讯飞旗下未来智能（viaim）提供硬件与底层 ASR 引擎支持。10mm 动圈、三麦克风降噪、专业术语词库，深度适配医疗查房场景。</p>
+
+            <div class="hw-features">
+                <div class="hw-feature">
+                    <div class="hw-feature-icon">&#127908;</div>
+                    <div class="hw-feature-text">
+                        <h4>三麦克风阵列</h4>
+                        <p>前馈 + 后馈 + 通话麦，45dB 环境降噪，查房对话清晰还原</p>
+                    </div>
+                </div>
+                <div class="hw-feature">
+                    <div class="hw-feature-icon">&#128264;</div>
+                    <div class="hw-feature-text">
+                        <h4>蓝牙 5.2 + SPP</h4>
+                        <p>稳定双通道连接，40 小时超长续航，Type-C / Qi 无线充电</p>
+                    </div>
+                </div>
+                <div class="hw-feature">
+                    <div class="hw-feature-icon">&#128221;</div>
+                    <div class="hw-feature-text">
+                        <h4>讯飞 ASR 引擎</h4>
+                        <p>覆盖法律、金融、教育、医疗、政府等十大专业领域术语</p>
+                    </div>
+                </div>
+                <div class="hw-feature">
+                    <div class="hw-feature-icon">&#128190;</div>
+                    <div class="hw-feature-text">
+                        <h4>2 × 16GB 本地存储</h4>
+                        <p>左右耳各 2 小时本地录音，断网环境下完整保存，云端同步分享</p>
+                    </div>
+                </div>
+            </div>
+
+            <a href="https://www.viaim.cn/#/home" target="_blank" rel="noopener" class="btn btn-primary">
+                <span>访问 viaim 官网</span>
+                <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M5 12h14m-7-7l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </a>
+            <p class="hw-meta">产品型号 XFXK-A05 · 沁光绿 / 流光银 · 单耳 4.9g</p>
+        </div>
+
+        <div class="hardware-visual">
+            <div class="hw-card">
+                <img src="images/headset-nanoplus.png" alt="讯飞 iFLYBuds Nano+" class="hw-img"
+                     onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#127908;</div><div class=\'placeholder-text\'>讯飞 iFLYBuds Nano+</div></div>'">
+                <div class="hw-badge">
+                    <div class="hw-badge-num">45<span>dB</span></div>
+                    <div class="hw-badge-label">环境降噪深度</div>
+                </div>
+                <div class="hw-badge hw-badge-2">
+                    <div class="hw-badge-num">40<span>h</span></div>
+                    <div class="hw-badge-label">整机续航</div>
+                </div>
+                <div class="hw-badge hw-badge-3">
+                    <div class="hw-badge-num">10<span>mm</span></div>
+                    <div class="hw-badge-label">动圈单元</div>
+                </div>
+            </div>
+            <p class="hw-caption">讯飞 iFLYBuds Nano+ · 来自 viaim 未来智能</p>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 界面预览大图墙 ========== -->
+<section id="screens" class="screens">
+    <div class="section-head">
+        <span class="section-tag">界面预览</span>
+        <h2 class="section-title">9 大核心界面一览</h2>
+        <p class="section-desc">原生 Android 设计 · Material 3 · 适配手机与平板</p>
+    </div>
+
+    <div class="screen-carousel" id="screenCarousel">
+        <button class="carousel-arrow carousel-arrow-prev" type="button" aria-label="上一个">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M15.41 7.41L14 6l-6 6 6 6 1.41-1.41L10.83 12z"/></svg>
+        </button>
+
+        <div class="screen-track" id="screenTrack">
+            <figure class="screen-card" data-index="0">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-home.png" alt="首页：今日查房" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128203;</div><div class=\'placeholder-text\'>今日查房</div></div>'">
+                    </div>
+                </div>
+                <figcaption>今日查房</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="1">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-recording.png" alt="实时录音" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#127908;</div><div class=\'placeholder-text\'>实时录音</div></div>'">
+                    </div>
+                </div>
+                <figcaption>实时录音转写</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="2">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-patient-timeline.png" alt="患者时间轴" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128197;</div><div class=\'placeholder-text\'>患者时间轴</div></div>'">
+                    </div>
+                </div>
+                <figcaption>患者时间轴</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="3">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-conflict-list.png" alt="冲突事件列表" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#9888;&#65039;</div><div class=\'placeholder-text\'>冲突事件</div></div>'">
+                    </div>
+                </div>
+                <figcaption>冲突事件列表</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="4">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-conflict-detail.png" alt="冲突详情" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128269;</div><div class=\'placeholder-text\'>冲突详情</div></div>'">
+                    </div>
+                </div>
+                <figcaption>冲突事件详情</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="5">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-calendar.png" alt="按日期浏览" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128197;</div><div class=\'placeholder-text\'>按日期浏览</div></div>'">
+                    </div>
+                </div>
+                <figcaption>按日期浏览</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="6">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-round-review.png" alt="查房回顾" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128257;</div><div class=\'placeholder-text\'>查房回顾</div></div>'">
+                    </div>
+                </div>
+                <figcaption>查房回顾</figcaption>
+            </figure>
+
+            <figure class="screen-card screen-card-highlight" data-index="7">
+                <div class="screen-card-flag">王继文 · 13床</div>
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-record-edit.png" alt="AI 一键生成病程：王继文 13床" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#128221;</div><div class=\'placeholder-text\'>一键生成病程</div></div>'">
+                    </div>
+                </div>
+                <figcaption>AI 一键生成病程</figcaption>
+            </figure>
+
+            <figure class="screen-card" data-index="8">
+                <div class="phone-frame phone-mini">
+                    <div class="phone-notch"></div>
+                    <div class="phone-screen">
+                        <img src="images/screenshot-settings.png" alt="设置" loading="lazy"
+                             onerror="this.outerHTML='<div class=\'phone-placeholder\'><div class=\'placeholder-icon\'>&#9881;&#65039;</div><div class=\'placeholder-text\'>系统设置</div></div>'">
+                    </div>
+                </div>
+                <figcaption>系统设置</figcaption>
+            </figure>
+        </div>
+
+        <button class="carousel-arrow carousel-arrow-next" type="button" aria-label="下一个">
+            <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M8.59 16.59L10 18l6-6-6-6-1.41 1.41L13.17 12z"/></svg>
+        </button>
+    </div>
+
+    <div class="carousel-dots" id="screenDots" role="tablist" aria-label="界面切换">
+        <button class="carousel-dot is-active" type="button" data-index="0" aria-label="第 1 张"></button>
+        <button class="carousel-dot" type="button" data-index="1" aria-label="第 2 张"></button>
+        <button class="carousel-dot" type="button" data-index="2" aria-label="第 3 张"></button>
+        <button class="carousel-dot" type="button" data-index="3" aria-label="第 4 张"></button>
+        <button class="carousel-dot" type="button" data-index="4" aria-label="第 5 张"></button>
+        <button class="carousel-dot" type="button" data-index="5" aria-label="第 6 张"></button>
+        <button class="carousel-dot" type="button" data-index="6" aria-label="第 7 张"></button>
+        <button class="carousel-dot" type="button" data-index="7" aria-label="第 8 张"></button>
+        <button class="carousel-dot" type="button" data-index="8" aria-label="第 9 张"></button>
+    </div>
+</section>
+
+<!-- ========== 应用场景 ========== -->
+<section id="users" class="users">
+    <div class="section-head">
+        <span class="section-tag">应用场景</span>
+        <h2 class="section-title">谁在使用 WardRound AI？</h2>
+        <p class="section-desc">覆盖临床诊疗、医患沟通、医院管理全链路</p>
+    </div>
+
+    <div class="user-grid">
+        <article class="user-card">
+            <div class="user-avatar">&#128119;</div>
+            <h3>临床医生</h3>
+            <ul>
+                <li>查房对话自动转写归档</li>
+                <li>AI 辅助生成病程记录</li>
+                <li>冲突预警，规避医患矛盾</li>
+                <li>患者病程时间轴一目了然</li>
+            </ul>
+            <div class="user-quote">"以前查房完写病程要 1 小时，现在 5 分钟搞定。"</div>
+        </article>
+        <article class="user-card">
+            <div class="user-avatar">&#128129;</div>
+            <h3>护士 & 实习生</h3>
+            <ul>
+                <li>跟诊录音自动结构化</li>
+                <li>规范化培训病历模板</li>
+                <li>医学术语智能纠错</li>
+                <li>学习老师查房思路</li>
+            </ul>
+            <div class="user-quote">"规培写病历不再头疼，AI 帮我把对话整理成规范病程。"</div>
+        </article>
+        <article class="user-card">
+            <div class="user-avatar">&#127973;</div>
+            <h3>医院管理 & 质控</h3>
+            <ul>
+                <li>医患沟通质量评估</li>
+                <li>医疗纠纷提前预警</li>
+                <li>病历质量智能分析</li>
+                <li>科室诊疗流程优化</li>
+            </ul>
+            <div class="user-quote">"从被动应对纠纷到主动风险干预，质控效率提升 3 倍。"</div>
+        </article>
+    </div>
+</section>
+
+<!-- ========== 下载 & 联系 ========== -->
+<section id="download" class="download">
+    <div class="download-inner">
+        <div class="download-copy">
+            <span class="section-tag">立即体验</span>
+            <h2>让每一次查房<br>都更安全、更高效</h2>
+            <p>下载 APK，配对讯飞 iFLYBuds Nano+，3 分钟开启 AI 查房新时代。</p>
+            <div class="download-cta">
+                <button type="button" class="btn btn-primary btn-lg js-info-modal">
+                    <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg>
+                    <span>下载 Android APK</span>
+                </button>
+                <button type="button" class="btn btn-ghost btn-lg js-info-modal">
+                    <span>申请试用 · 企业版</span>
+                </button>
+            </div>
+            <div class="download-meta">
+                <div>版本：v1.0.0</div>
+                <div>系统：Android 7.0+（API 24+）</div>
+                <div>大小：约 180MB（含 AI 模型）</div>
+            </div>
+        </div>
+        <div class="download-card">
+            <div class="contact-card">
+                <h3>联系我们</h3>
+                <a class="contact-row contact-row-link" href="mailto:lusiying25@tsinghua.edu.cn">
+                    <span class="contact-icon">&#128231;</span>
+                    <div>
+                        <div class="contact-label">邮箱</div>
+                        <div class="contact-value">lusiying25@tsinghua.edu.cn</div>
+                    </div>
+                </a>
+                <p class="contact-hint">本项目为清华大学夏季课程作业，欢迎邮件交流反馈。</p>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== 关于本项目 ========== -->
+<section id="about" class="about">
+    <div class="about-inner">
+        <div class="about-card">
+            <div class="about-emblem">
+                <div class="emblem-ring"></div>
+                <div class="emblem-core">TH</div>
+            </div>
+            <div class="about-body">
+                <span class="section-tag">关于本项目</span>
+                <h2 class="about-title">清华大学<br>数智健康医工交叉创新研究<br>2026 夏季课程</h2>
+                <p class="about-desc">本项目是清华大学"数智健康医工交叉创新研究"2026 年夏季课程的实践课题。整体产品设计、Android 端工程实现、AI 模型集成、落地页搭建均由主创陆思颖完成，结合讯飞 iFLYBuds Nano+ 会议耳麦与多模型 AI 推理，对传统临床查房流程进行了智能化重构。</p>
+
+                <div class="about-authors">
+                    <div class="author-card author-card-primary">
+                        <div class="author-avatar" style="background: var(--grad-teal-bright);">陆</div>
+                        <div class="author-info">
+                            <div class="author-name">
+                                陆思颖
+                                <span class="author-tag">主创</span>
+                            </div>
+                            <div class="author-role">产品设计 · 落地页 · Android 工程</div>
+                        </div>
+                    </div>
+                    <div class="author-divider">×</div>
+                    <div class="author-card">
+                        <div class="author-avatar" style="background: var(--grad-amber);">尹</div>
+                        <div class="author-info">
+                            <div class="author-name">尹佳芬</div>
+                            <div class="author-role">汇报演示 · 答辩 PPT</div>
+                        </div>
+                    </div>
+                </div>
+
+                <p class="about-foot">
+                    © 2026 清华大学 · 课程作业 · 邮箱 <a href="mailto:lusiying25@tsinghua.edu.cn">lusiying25@tsinghua.edu.cn</a>
+                </p>
+
+                <div class="about-docs">
+                    <a class="about-doc-card" href="docs/viewer.html#developer" target="_blank" rel="noopener">
+                        <div class="about-doc-icon" style="background: var(--grad-teal-bright);">&#128214;</div>
+                        <div class="about-doc-text">
+                            <div class="about-doc-title">DEVELOPER.md</div>
+                            <div class="about-doc-desc">技术栈 · 项目结构 · 分层架构 · 模型资产 · 调试问题</div>
+                        </div>
+                        <svg viewBox="0 0 24 24" width="16" height="16" class="about-doc-arrow"><path fill="currentColor" d="M5 12h14m-7-7l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                    <a class="about-doc-card" href="docs/viewer.html#changelog" target="_blank" rel="noopener">
+                        <div class="about-doc-icon" style="background: var(--grad-amber);">&#128203;</div>
+                        <div class="about-doc-text">
+                            <div class="about-doc-title">CHANGELOG.md</div>
+                            <div class="about-doc-desc">0.2.0 模型升级 · UI 重构 · 0.1.0 MVP · Roadmap 路线图</div>
+                        </div>
+                        <svg viewBox="0 0 24 24" width="16" height="16" class="about-doc-arrow"><path fill="currentColor" d="M5 12h14m-7-7l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- ========== Footer ========== -->
+<footer class="footer">
+    <div class="footer-inner">
+        <div class="footer-brand">
+            <span class="brand-mark">WardRound AI</span>
+            <p>AI 赋能的医疗查房助手</p>
+        </div>
+        <div class="footer-cols">
+            <div>
+                <h4>产品</h4>
+                <a href="#features">核心功能</a>
+                <a href="#workflow">使用流程</a>
+                <a href="#tech">技术架构</a>
+            </div>
+            <div>
+                <h4>项目资料</h4>
+                <a href="docs/viewer.html#developer" target="_blank" rel="noopener">
+                    <svg viewBox="0 0 24 24" width="13" height="13" style="vertical-align:-2px;margin-right:4px"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM6 20V4h7v5h5v11H6z"/></svg>
+                    开发者文档
+                </a>
+                <a href="docs/viewer.html#changelog" target="_blank" rel="noopener">
+                    <svg viewBox="0 0 24 24" width="13" height="13" style="vertical-align:-2px;margin-right:4px"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM6 20V4h7v5h5v11H6z"/></svg>
+                    更新日志
+                </a>
+                <button type="button" class="js-info-modal footer-link">答辩演示</button>
+            </div>
+            <div>
+                <h4>关于</h4>
+                <a href="#about">关于本项目</a>
+                <a href="mailto:lusiying25@tsinghua.edu.cn">联系作者</a>
+                <button type="button" class="js-info-modal footer-link">致谢</button>
+            </div>
+        </div>
+    </div>
+    <div class="footer-bottom">
+        <div>© 2026 清华大学 · 数智健康医工交叉创新研究 夏季课程 · 陆思颖 × 尹佳芬</div>
+        <div>本项目为课程作业 · 落地页所有截图均来自实际 App 渲染</div>
+    </div>
+</footer>
+
+<!-- ========== 通用提示 Modal ========== -->
+<div class="info-modal" id="infoModal" role="dialog" aria-modal="true" aria-labelledby="infoModalTitle">
+    <div class="info-modal-backdrop" data-modal-close></div>
+    <div class="info-modal-card">
+        <button type="button" class="info-modal-close" data-modal-close aria-label="关闭">
+            <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z"/></svg>
+        </button>
+        <div class="info-modal-icon">
+            <svg viewBox="0 0 24 24" width="36" height="36"><path fill="currentColor" d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z"/></svg>
+        </div>
+        <h3 class="info-modal-title" id="infoModalTitle">课程作业说明</h3>
+        <p class="info-modal-body">
+            该项目为清华大学"数智健康医工交叉创新研究"2026 夏季课程的实践作业，感谢您的关注~
+        </p>
+        <p class="info-modal-sub">
+            如需进一步了解，请通过
+            <a href="mailto:lusiying25@tsinghua.edu.cn">lusiying25@tsinghua.edu.cn</a>
+            与作者联系。
+        </p>
+        <button type="button" class="btn btn-primary info-modal-ok" data-modal-close>好的，了解</button>
+    </div>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
