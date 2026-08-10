@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">查房助手</string>
+    <string name="tab_today">今日查房</string>
+    <string name="tab_calendar">按日期</string>
+    <string name="tab_conflicts">冲突事件</string>
+    <string name="tab_settings">设置</string>
+    <string name="recording_notification_channel">查房录音</string>
+    <string name="recording_notification_title">查房录音中</string>
+    <string name="recording_notification_text">正在录音，请勿关闭App</string>
+    <string name="conflict_notification_channel">冲突提醒</string>
+</resources>

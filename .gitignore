@@ -1,0 +1,98 @@
+# =====================================================================
+#  WardRoundApp .gitignore
+# ---------------------------------------------------------------------
+#  保护：
+#    - 本地配置文件（含 API Key / SDK 路径 / IDE 用户态）
+#    - 构建产物（build 目录、.gradle、generated 等）
+#    - 模型权重（.tflite / .onnx / .bin）— 文件大且非开源
+#    - 用户隐私数据（录音、缓存、数据库）
+# =====================================================================
+
+# ===== Gradle & AGP 构建产物 =====
+.gradle/
+build/
+*/build/
+**/build/
+out/
+captures/
+.cxx/
+*.apk
+*.aab
+*.ap_
+*.dex
+*.class
+
+# ===== 本地配置（**最关键** — 含 API Key） =====
+local.properties
+**/local.properties
+*.env
+.env
+.env.local
+.env.*.local
+
+# ===== Android Studio / IntelliJ =====
+.idea/
+*.iml
+*.iws
+*.ipr
+.navigation/
+captures/
+
+# ===== Kotlin =====
+.kotlin/
+
+# ===== 模型权重（项目内自带，不入 git） =====
+*.tflite
+*.onnx
+*.pt
+*.pth
+*.h5
+*.pb
+*.bin
+*.param
+*.tnnmodel
+app/src/main/assets/*.tflite
+app/src/main/assets/*.onnx
+app/src/main/assets/yamnet.tflite
+app/src/main/assets/panns_cnn6.tflite
+app/src/main/assets/emotion2vec_int8.onnx
+app/src/main/assets/albert_chinese.tflite
+app/src/main/assets/albert_vocab.txt
+app/src/main/assets/cae/
+app/src/main/assets/yamnet_class_map.csv
+
+# ===== 用户隐私数据（录音、PCM、数据库） =====
+*.pcm
+*.wav
+*.mp3
+*.m4a
+*.aac
+*.pcm.tmp
+*.db
+*.db-shm
+*.db-wal
+recordings/
+audio/
+cache/
+logs/
+*.log
+
+# ===== 备份 / 草稿 =====
+*.bak
+*.swp
+*.swo
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ===== 临时文件 =====
+*.tmp
+*.temp
+.tmp/
+tmp/
+
+# ===== 构建日志 / 个人文件 =====
+build_log.txt
+*.log
+
