@@ -2,7 +2,7 @@
 
 **戴上耳机查房，AI 自动留痕。** 从实时转写到医患冲突预警，再到一键生成规范病程，让医生把时间还给患者。
 
-[线上演示](https://wardround-ai.vercel.app) · [开发者文档](DEVELOPER.md) · [更新日志](CHANGELOG.md) · [产品落地页源码](landing-page/)
+[GitHub Pages](https://murasame9877.github.io/wardround-ai/) · [Vercel 镜像](https://wardround-ai.vercel.app) · [开发者文档](DEVELOPER.md) · [更新日志](CHANGELOG.md) · [产品落地页源码](landing-page/)
 
 > 清华大学「数智健康医工交叉创新研究」2026 夏季课程实践项目
 
@@ -38,6 +38,16 @@ WardRound AI 把「讯飞 iFLYBuds Nano+ 会议耳麦 + Android + 端侧多模�
 | 记录回溯 | 患者时间线、按日期浏览、冲突事件列表与详情、原始录音回听 |
 | 数据导出 | 支持 Markdown / TXT 通过系统分享面板导出 |
 | 隐私设计 | 模型端侧推理，患者与查房数据本地 Room 存储 |
+
+## 0.3.0 亮点
+
+- **录音不中断**：录音期间启动 `RecordingService` 前台服务，切后台、锁屏继续录；录音中按返回键先停止并保存。
+- **尾句不丢失**：停止录音后等待最终 ASR 回调再完成片段并落库，整段 final 覆盖而不是追加。
+- **证据音频留存**：PCM 从 `cacheDir` 迁移到 `filesDir` 并转为 WAV，系统清理缓存不影响已保存录音，可逐条回放。
+- **耳机诊断**：设置页展示凭证校验、已开通服务、文本流、设备校验、SPP、设备 MAC/SN、最近错误，并支持一键重连。
+- **连接与音源**：升级 VisionHeadsetOpen `v1.1.0`，录音配置改为 `Auto`；耳机已连接时自动选择耳机音源。
+- **安全清理**：只清理 `cache/pcm` 与 `cache/exports`，不再误删已保存录音。
+- **新增能力**：讯飞云端 ASR、SparkChain ASR、手机麦克风录音、TTS 语音播报、病程模板管理。
 
 ## 产品流程
 
@@ -107,10 +117,11 @@ flowchart LR
 | 依赖注入 | Hilt 2.53.1 |
 | 本地存储 | Room 2.6.1（KSP） |
 | 异步 | Kotlin Coroutines / Flow |
-| 硬件接入 | Viaim VisionHeadsetOpen SDK v1.0.0（AAR） |
+| 硬件接入 | Viaim VisionHeadsetOpen SDK v1.1.0（AAR） |
+| 语音能力 | 讯飞云端 ASR · SparkChain（AAR） |
 | 端侧推理 | TensorFlow Lite 2.16.1 · ONNX Runtime Android 1.23.2 |
 | 网络 | OkHttp 4.12.0 · Gson 2.10.1 |
-| UI 快照测试 | Paparazzi 1.3.5 |
+| UI 快照 | Paparazzi 1.3.5（历史截图生成，当前构建未启用） |
 | 构建 | JDK 17 · Gradle 8.9 · AGP 8.13.0 · compileSdk 35 · minSdk 24 |
 
 ## 项目结构
@@ -122,12 +133,12 @@ app/src/main/java/com/example/wardround/
 │   ├── audio/     音量 / 情感 / 声学事件分类器
 │   ├── analyzer/  四层冲突分析与融合引擎
 │   └── recording/ 录音协调、ASR 处理、持久化
-├── sdk/           Viaim 耳机连接与录音服务封装
+├── sdk/           Viaim 耳机连接、讯飞 / SparkChain ASR、TTS
 ├── di/            Hilt Module
-└── ui/            Compose 页面、复用组件与 Navigation
+└── ui/            Compose 页面（含病程模板管理）、复用组件与 Navigation
 
 tools/             模型转换脚本（ALBERT / emotion2vec / PANNs → TFLite / ONNX）
-landing-page/      产品落地页（HTML / CSS / JS，Vercel 部署）
+landing-page/      产品落地页（HTML / CSS / JS，GitHub Pages / Vercel）
 ```
 
 ## 快速开始
@@ -138,6 +149,8 @@ landing-page/      产品落地页（HTML / CSS / JS，Vercel 部署）
 - Android Studio Ladybug 或更高版本
 - compileSdk / targetSdk 35，minSdk 24
 - 一台 Android 真机 + 已通过系统蓝牙配对的讯飞 iFLYBuds Nano+
+
+> 建议将项目放在纯 ASCII 路径下；中文路径可能导致 AGP 构建失败。
 
 ### 构建
 
@@ -154,6 +167,9 @@ sdk.dir=/path/to/Android/Sdk
 DEEPSEEK_API_KEY=sk-...
 VIAIM_APP_KEY=...
 VIAIM_API_KEY=...
+IFLYTEK_ASR_APP_ID=...
+IFLYTEK_ASR_API_KEY=...
+IFLYTEK_ASR_API_SECRET=...
 ```
 
 然后：
@@ -161,6 +177,12 @@ VIAIM_API_KEY=...
 ```bash
 ./gradlew assembleDebug
 ```
+
+`local.properties` 已被 `.gitignore` 排除，请勿提交真实密钥。
+
+### 厂商 SDK AAR
+
+仓库不包含 `app/libs/` 下的厂商二进制依赖（`VisionHeadsetOpen-v1.1.0.aar`、`SparkChain.aar`、`Codec.aar`）。请向 SDK 提供方获取后放入 `app/libs/`，`app/build.gradle.kts` 已按这些文件名引用。
 
 ### 模型文件
 
@@ -186,11 +208,14 @@ python tools/convert_albert_tflite.py
 
 ## 版本与路线图
 
-当前版本 **0.2.0**：
+当前版本 **0.3.0**（2026-11-28）：
 
-- 冲突检测升级：emotion2vec（情感）、ALBERT（文本语义）、PANNs CNN6（声学事件）替换早期占位实现
-- UI/UX 重构：深色沉浸录音页、实时波形、医疗青主题、空态/加载态与转场动画
-- 稳定性与性能：耳机自动重连、Room schema 修复、Gradle 并行构建与配置缓存
+- **录音可靠性**：前台服务保活、尾句等待最终 ASR、返回键先保存
+- **证据音频**：PCM → WAV，`filesDir` 留存，可逐条回放
+- **耳机诊断**：凭证 / 服务 / 文本流 / 设备校验 / SPP / MAC / SN / 最近错误 / 一键重连
+- **连接升级**：VisionHeadsetOpen v1.1.0，录音配置 `Auto`，自动选择耳机音源
+- **新增能力**：讯飞云端 ASR、SparkChain ASR、手机麦克风录音、TTS、病程模板管理
+- 0.2.0：四层模型升级（emotion2vec / ALBERT / PANNs）、UI 重构、构建优化
 
 历史版本见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -207,15 +232,15 @@ python tools/convert_albert_tflite.py
 
 - 部分 iFLYBuds Nano+ 在 SPP 连接成功后 GAIA 握手 `info` 为空，可能无法进入「耳机已就绪」状态，与固件版本兼容性有关。
 - Viaim SDK 暂未开放通用提示音接口，冲突告警通过手机震动 + 听筒提示音实现。
-- 线上演示部署于 Vercel，部分网络环境可能无法直接访问；可查看 `landing-page/` 目录或联系作者。
+- 线上演示部署于 GitHub Pages / Vercel，部分网络环境可能无法直接访问；可查看 `landing-page/` 目录或联系作者。
 - 当前为课程作业原型，**未经医疗器械注册与临床验证，不可用于实际诊疗决策**。
 
 ## 团队
 
-| 成员 | 分工 |
-|---|---|
-| 陆思颖 | 产品设计 · Android 工程 · AI 模型集成 · 落地页 |
-| 尹佳芬 | 汇报演示 · 答辩 PPT |
+| 成员 | 学校 / 院系 | 分工 |
+|---|---|---|
+| 陆思颖 | 清华大学 | 全部工程搭建 · 产品设计 · 落地页 |
+| 韦格格 | 北京航空航天大学 · 仪器科学与工程 | 项目展示 |
 
 清华大学「数智健康医工交叉创新研究」2026 夏季课程
 

@@ -12,7 +12,7 @@
     // ============ 1. 滚动入场动画 ============
     function initScrollReveal() {
         const candidates = document.querySelectorAll(
-            '.section-head, .feature-card, .flow-step, .tech-card, .tech-hl, ' +
+            '.section-head, .feature-card, .update-card, .flow-step, .tech-card, .tech-hl, ' +
             '.screen-card, .user-card, .security-copy, .security-visual, ' +
             '.download-copy, .contact-card, .trust-inner'
         );

@@ -717,6 +717,138 @@ a {
 .feature-red li::before { color: var(--danger); }
 .feature-green li::before { color: var(--success); }
 
+/* ======================== Hero 版本徽标 ======================== */
+.hero-release {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: -8px 0 18px;
+    font-size: 13px;
+    color: var(--text-secondary);
+}
+
+.release-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 999px;
+    background: var(--grad-amber);
+    color: #fff;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+    box-shadow: 0 4px 12px rgba(232, 168, 56, 0.28);
+}
+
+/* ======================== 0.3.0 版本更新 ======================== */
+.updates {
+    padding: 100px 32px;
+    background: linear-gradient(180deg, #F1F8F7 0%, var(--bg) 100%);
+}
+
+.updates-grid {
+    max-width: 1280px;
+    margin: 0 auto;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 20px;
+}
+
+.update-card {
+    display: flex;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 24px;
+    background: var(--surface);
+    border: 1px solid rgba(0, 0, 0, 0.04);
+    border-radius: var(--radius-md);
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.3s ease, box-shadow 0.3s ease;
+}
+
+.update-card:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--shadow-md);
+}
+
+.update-icon {
+    width: 46px;
+    height: 46px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    font-size: 22px;
+    background: rgba(26, 122, 123, 0.1);
+    color: var(--primary);
+}
+
+.update-body h3 {
+    font-size: 17px;
+    font-weight: 700;
+    color: var(--text-primary);
+    margin-bottom: 6px;
+    letter-spacing: -0.2px;
+}
+
+.update-body p {
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+}
+
+.update-body b {
+    color: var(--primary-dark);
+}
+
+.update-body code {
+    font-family: 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    font-size: 12.5px;
+    color: var(--primary-dark);
+    background: rgba(26, 122, 123, 0.08);
+    padding: 1px 5px;
+    border-radius: 4px;
+}
+
+.updates-note {
+    text-align: center;
+    margin-top: 32px;
+    font-size: 14px;
+    color: var(--text-hint);
+}
+
+.updates-note a {
+    color: var(--primary);
+    font-weight: 500;
+    border-bottom: 1px solid rgba(44, 154, 155, 0.35);
+}
+
+.updates-note a:hover {
+    color: var(--primary-dark);
+}
+
+@media (max-width: 1024px) {
+    .updates-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (max-width: 680px) {
+    .updates {
+        padding: 80px 24px;
+    }
+
+    .updates-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .hero-release {
+        font-size: 12px;
+    }
+}
+
 /* ======================== 完整流程 ======================== */
 .workflow {
     padding: 100px 32px;
@@ -2068,6 +2200,7 @@ a.contact-row:hover {
 .author-role {
     font-size: 12px;
     color: var(--text-secondary);
+    line-height: 1.5;
 }
 
 .author-divider {
@@ -2628,6 +2761,97 @@ body.modal-open {
 
     .qr-row {
         grid-template-columns: 1fr;
+    }
+}
+
+/* ======================== 移动端细节修正 ======================== */
+@media (max-width: 768px) {
+    .nav-inner {
+        padding: 12px 20px;
+        gap: 12px;
+    }
+
+    .brand-mark {
+        font-size: 21px;
+        white-space: nowrap;
+    }
+
+    .brand-sub {
+        display: none;
+    }
+
+    .nav-cta {
+        padding: 8px 16px;
+        font-size: 13px;
+        white-space: nowrap;
+    }
+
+    .about {
+        padding: 60px 20px;
+    }
+
+    .about-card {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 28px;
+        padding: 40px 28px;
+        text-align: center;
+    }
+
+    .about-body,
+    .about-authors,
+    .author-card {
+        min-width: 0;
+    }
+
+    .about-emblem {
+        width: 120px;
+        height: 120px;
+        margin: 0 auto;
+    }
+
+    .about-authors {
+        justify-content: center;
+    }
+
+    .about-desc {
+        text-align: left;
+    }
+
+    .author-card {
+        text-align: left;
+    }
+
+    .about-docs {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 480px) {
+    .updates .section-title {
+        font-size: 22px;
+    }
+
+    .about-card {
+        padding: 32px 20px;
+    }
+
+    .about-title {
+        font-size: 24px;
+    }
+
+    .about-authors {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .author-card {
+        width: 100%;
+        flex: 0 0 auto;
+    }
+
+    .author-divider {
+        text-align: center;
+        line-height: 1;
     }
 }
 

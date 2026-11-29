@@ -6,6 +6,37 @@
 
 ---
 
+## [0.3.0] - 2026-11-28
+
+### 修复
+
+- 修复项目结束后耳机无法转写的问题：凭证切换为当前开放平台应用，text-stream 余额恢复后重新联调通过。
+- 耳机 SDK 升级到 `VisionHeadsetOpen v1.1.0`；录音配置从 `MockPass` 改为 `Auto`，与官方 Demo 一致。
+- 修复离开录音页后再次进入时 `isAppVerified=false`、提示「转写服务不可用」的问题：页面退出不再调用 `VHOManager.release()`。
+- 修复停止录音时尾句丢失/重复：停止后等待最终 ASR 回调，再完成片段并落库；整段 final 覆盖而不是追加。
+- 修复设备校验状态不刷新：`onConnectReady` 后延迟回查 `isDeviceVerified()`，UI 可正确显示「已校验」。
+- 修复回放链路：PCM 落盘到 `files/recordings`，落库前转换为 WAV；新录音可直接被 MediaPlayer 播放。
+- 录音期间启动 `RecordingService` 前台服务，降低切后台/锁屏录音被系统回收的风险。
+- 「清理临时缓存」改为实际清理 `cache/pcm` 与 `cache/exports`，不再误删已保存录音。
+
+### 新增
+
+- 设置页新增「耳机诊断」：凭证、已开通服务、文本流、设备校验、SPP、设备 MAC/SN、最近错误和手动重连。
+- 录音页在耳机已连接时自动默认选择耳机音源。
+- 录音中按返回键会先停止并保存，而不是直接丢弃本次录音。
+
+### 优化
+
+- 录音文件从 `cacheDir` 迁移到 `filesDir`，避免系统清理缓存导致证据音频丢失。
+- 增加 `deviceSn`、`enabledServices`、`hasTextStream`、`lastConnectError` 等诊断状态。
+
+### 已知问题
+
+- `VHOManager.getSN()` 在当前账号/固件组合下返回 9999，诊断页 SN 可能为空；不影响连接与转写。
+- 旧版本保存在 `cache/pcm` 的历史录音没有 WAV，回放仍不可用。
+
+---
+
 ## [0.2.0] - 2026-08-10
 
 ### 新增

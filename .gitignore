@@ -96,3 +96,15 @@ tmp/
 build_log.txt
 *.log
 
+# ===== 暂不入库：多端协作原型（答辩展示用，本地保留） =====
+app/src/debug/
+app/src/main/java/com/example/wardround/domain/collab/Collab*.kt
+app/src/main/java/com/example/wardround/domain/collab/LanCollabTransport.kt
+docs/COLLABORATION_PROTOTYPE.md
+
+# ===== 厂商 SDK AAR（体积大，按需本地放置；历史 v1.0.0 仍保持跟踪） =====
+*.aar
+
+# ===== 根目录构建产物 =====
+/classes.jar
+

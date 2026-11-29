@@ -1,8 +1,8 @@
 # WardRoundApp 开发者文档
 
 > 智能耳机「查房留痕与病历助手」Android 客户端
-> 版本：`0.2.0`（当前迭代）
-> 主创：陆思颖（产品设计 · 落地页 · Android 工程）· 演示：尹佳芬（答辩 PPT）
+> 版本：`0.3.0`（当前迭代）
+> 主创：陆思颖（全部工程搭建 · 产品设计 · 落地页）· 项目展示：韦格格（北京航空航天大学 · 仪器科学与工程）
 > 课程：清华大学 数智健康医工交叉创新研究 2026 夏季课程
 
 ---
@@ -28,7 +28,7 @@ WardRoundApp 面向住院部查房场景，配合 Viaim（iFLYBUDS）智能耳�
 | 依赖注入 | Hilt 2.53.1 |
 | 本地数据库 | Room 2.6.1（KSP 生成） |
 | 异步 | Kotlin Coroutines / Flow |
-| 蓝牙/录音 SDK | Viaim VisionHeadsetOpen SDK v1.0.0（AAR） |
+| 蓝牙/录音 SDK | Viaim VisionHeadsetOpen SDK v1.1.0（AAR） |
 | 机器学习 | TensorFlow Lite 2.16.1、ONNX Runtime Android 1.23.2 |
 | 网络 | OkHttp 4.12.0、Gson 2.10.1 |
 | 快照测试 | Paparazzi 1.3.5 |
@@ -68,7 +68,7 @@ WardRoundApp 面向住院部查房场景，配合 Viaim（iFLYBUDS）智能耳�
 WardRoundApp/
 ├── app/
 │   ├── libs/
-│   │   └── VisionHeadsetOpen-v1.0.0.aar      # Viaim SDK
+│   │   └── VisionHeadsetOpen-v1.1.0.aar      # Viaim SDK
 │   ├── src/main/assets/                       # 模型文件（需自行生成/放置）
 │   │   ├── panns_cnn6.tflite
 │   │   ├── emotion2vec_int8.onnx
@@ -295,7 +295,7 @@ startRecording(pcmSavePath)
     ↓
 initSBC()
     ↓
-configure(credentials, MockPass, textStreamEnabled=true, pcmSavePath, sampleRate=16000, chunkMs=200)
+configure(credentials, Auto, textStreamEnabled=true, pcmSavePath, sampleRate=16000, chunkMs=200)
     ↓
 setRecordListener(recordListener)
     ↓
@@ -307,7 +307,7 @@ onTextStreamResult() 回调 ASR 文本流
 **关键注意：**
 
 - `textStreamEnabled` 必须设为 `true`，否则无法获得实时转写。
-- 开发期间 `deviceVerifyPolicy = MockPass`，跳过远端设备校验。
+- 录音时 `deviceVerifyPolicy = Auto`，与官方 Demo 一致；1.1.0 会使用 SDK 内置设备校验。
 - **不要调用 `setPcmListener`**，否则会干扰 ASR 回调。
 - `onTextStreamStartFailed` 时自动重试最多 2 次，每次间隔 1.5 秒。
 
@@ -429,7 +429,8 @@ open app/build/reports/paparazzi/debug/index.html
 
 - 耳机必须先在系统蓝牙中配对。
 - SPP 连接成功后若 GAIA 握手失败（`info` 为空），可能是固件版本不兼容，需联系 Viaim 技术支持或升级耳机固件。
-- `VHOManager.isDeviceVerified()` 在 MockPass 模式下仍可能返回 `false`，已在 `onConnectReady` 中显式设置状态。
+- `VHOManager.getSN()` 在当前账号/固件组合下可能返回 9999，诊断页 SN 可能为空；不影响连接和转写。
+- 离开录音页不再调用 `VHOManager.release()`，否则再次进入时 `isAppVerified=false`，会提示「转写服务不可用」。
 
 ### 10.3 录音与 ASR
 
@@ -546,9 +547,9 @@ git push --force
 
 ## 15. 联系方式
 
-- **项目主创**：陆思颖（产品设计 · 落地页 · Android 工程）
+- **项目主创**：陆思颖（全部工程搭建 · 产品设计 · 落地页）
   - 邮箱：lusiying25@tsinghua.edu.cn
-- **汇报演示**：尹佳芬（答辩 PPT）
+- **项目展示**：韦格格（北京航空航天大学 · 仪器科学与工程）
 - **课程背景**：清华大学 数智健康医工交叉创新研究 2026 夏季课程
 - **硬件 / ASR 技术支持**：讯飞 iFLYBuds Nano+（viaim 未来智能）
 - **课程作业声明**：本项目为课程作业，欢迎邮件交流反馈。

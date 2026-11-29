@@ -46,7 +46,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>WardRound AI · AI 智能查房助手</title>
-    <meta name="description" content="基于多模型融合的医疗查房 AI 助手：讯飞 iFLYBuds Nano+ 实时录音转写、智能冲突检测、一键生成病程记录，专为临床医生打造。">
+    <meta name="description" content="基于多模型融合的医疗查房 AI 助手：讯飞 iFLYBuds Nano+ 实时录音转写、智能冲突检测、一键生成病程记录。0.3.0 新增录音保活、证据音频留存与耳机诊断。">
     <link rel="stylesheet" href="styles.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -63,6 +63,7 @@
         </a>
         <nav class="nav-links">
             <a href="#features">核心功能</a>
+            <a href="#updates">版本更新</a>
             <a href="#workflow">完整流程</a>
             <a href="#tech">技术架构</a>
             <a href="#hardware">硬件合作</a>
@@ -87,6 +88,10 @@
                 <span class="dot"></span>
                 专为临床医生打造的 AI 查房助手
             </span>
+            <div class="hero-release">
+                <span class="release-badge">v0.3.0</span>
+                <span>录音可靠性 · 耳机诊断 · 证据音频留存 · 2026-11-28</span>
+            </div>
             <h1 class="hero-title">
                 让<span class="grad-blue">录音</span>变成 <span class="grad-blue">病程记录</span><br>
                 <span class="slogan-line-2">让<span class="grad-red">冲突风险</span>无处藏身</span>
@@ -181,7 +186,8 @@
             <ul>
                 <li>蓝牙 5.2 + SPP 双通道稳定连接</li>
                 <li>三麦克风通话降噪 · 45dB 环境降噪</li>
-                <li>深色录音界面 + 波形动画</li>
+                <li>前台服务保活，切后台 / 锁屏录音不中断</li>
+                <li>耳机已连接自动切换耳机音源</li>
                 <li>支持法律、医疗等十大专业术语识别</li>
             </ul>
         </article>
@@ -211,6 +217,64 @@
             </ul>
         </article>
     </div>
+</section>
+
+<!-- ========== 0.3.0 版本更新 ========== -->
+<section id="updates" class="updates">
+    <div class="section-head">
+        <span class="section-tag">版本更新</span>
+        <h2 class="section-title">0.3.0：录音更稳，证据留存</h2>
+        <p class="section-desc">录音可靠性 · 耳机诊断 · 证据音频留存 · 2026-11-28 发布</p>
+    </div>
+
+    <div class="updates-grid">
+        <article class="update-card">
+            <div class="update-icon">&#127908;</div>
+            <div class="update-body">
+                <h3>录音不中断</h3>
+                <p>录音期间启动 <code>RecordingService</code> 前台服务，切后台、锁屏继续录；录音中按返回键会先停止并保存，不再丢弃本次录音。</p>
+            </div>
+        </article>
+        <article class="update-card">
+            <div class="update-icon">&#129513;</div>
+            <div class="update-body">
+                <h3>尾句不丢失</h3>
+                <p>停止录音后等待最终 ASR 回调再完成片段并落库，整段 final 覆盖而不是追加，避免尾句丢失或重复。</p>
+            </div>
+        </article>
+        <article class="update-card">
+            <div class="update-icon">&#128190;</div>
+            <div class="update-body">
+                <h3>证据音频可回放</h3>
+                <p>PCM 落盘到 <code>files/recordings</code> 并转换为 WAV，新录音可直接回放；系统清理缓存不会删除已保存的证据音频。</p>
+            </div>
+        </article>
+        <article class="update-card">
+            <div class="update-icon">&#129658;</div>
+            <div class="update-body">
+                <h3>耳机诊断面板</h3>
+                <p>设置页集中展示凭证校验、已开通服务、文本流、设备校验、SPP、设备 MAC/SN 与最近错误，并支持一键重连。</p>
+            </div>
+        </article>
+        <article class="update-card">
+            <div class="update-icon">&#128246;</div>
+            <div class="update-body">
+                <h3>连接与音源更稳</h3>
+                <p>升级 VisionHeadsetOpen <b>v1.1.0</b>，录音配置改为 <code>Auto</code>，与官方 Demo 一致；耳机已连接时录音页自动选择耳机音源。</p>
+            </div>
+        </article>
+        <article class="update-card">
+            <div class="update-icon">&#129529;</div>
+            <div class="update-body">
+                <h3>清理更安全</h3>
+                <p>「清理临时缓存」只清理 <code>cache/pcm</code> 与 <code>cache/exports</code>，不再误删已保存录音。</p>
+            </div>
+        </article>
+    </div>
+
+    <p class="updates-note">
+        完整变更见 <a href="docs/viewer.html#changelog" target="_blank" rel="noopener">CHANGELOG.md</a>
+    </p>
 </section>
 
 <!-- ========== 完整功能流 ========== -->
@@ -253,7 +317,7 @@
             </div>
             <div class="flow-info">
                 <h3>连接讯飞 iFLYBuds Nano+</h3>
-                <p>通过系统蓝牙配对讯飞 iFLYBuds Nano+ 会议耳麦，App 自动识别并初始化 SPP 通道。状态栏实时显示连接质量、电量、讯飞 ASR 转写服务状态。</p>
+                <p>通过系统蓝牙配对讯飞 iFLYBuds Nano+ 会议耳麦，App 自动识别并初始化 SPP 通道。状态栏实时显示连接质量、电量、讯飞 ASR 转写服务状态；断线自动重连，设置页可查看「耳机诊断」。</p>
                 <div class="flow-tag">硬件接入 · 讯飞开放平台</div>
             </div>
         </div>
@@ -654,7 +718,7 @@
         <div class="download-copy">
             <span class="section-tag">立即体验</span>
             <h2>让每一次查房<br>都更安全、更高效</h2>
-            <p>下载 APK，配对讯飞 iFLYBuds Nano+，3 分钟开启 AI 查房新时代。</p>
+            <p>下载 APK，配对讯飞 iFLYBuds Nano+，3 分钟开启 AI 查房新时代。v0.3.0 新增耳机诊断、后台录音保活与证据音频留存。</p>
             <div class="download-cta">
                 <button type="button" class="btn btn-primary btn-lg js-info-modal">
                     <svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M5 20h14v-2H5m14-9h-4V3H9v6H5l7 7 7-7z"/></svg>
@@ -665,7 +729,8 @@
                 </button>
             </div>
             <div class="download-meta">
-                <div>版本：v1.0.0</div>
+                <div>版本：v0.3.0</div>
+                <div>更新：2026-11-28</div>
                 <div>系统：Android 7.0+（API 24+）</div>
                 <div>大小：约 180MB（含 AI 模型）</div>
             </div>
@@ -697,7 +762,7 @@
             <div class="about-body">
                 <span class="section-tag">关于本项目</span>
                 <h2 class="about-title">清华大学<br>数智健康医工交叉创新研究<br>2026 夏季课程</h2>
-                <p class="about-desc">本项目是清华大学"数智健康医工交叉创新研究"2026 年夏季课程的实践课题。整体产品设计、Android 端工程实现、AI 模型集成、落地页搭建均由主创陆思颖完成，结合讯飞 iFLYBuds Nano+ 会议耳麦与多模型 AI 推理，对传统临床查房流程进行了智能化重构。</p>
+                <p class="about-desc">本项目是清华大学"数智健康医工交叉创新研究"2026 年夏季课程的实践课题。Android 端全部工程搭建——架构设计、数据层、耳机 SDK 与 ASR 接入、四层 AI 模型集成、录音可靠性、构建与发布——以及产品设计与落地页，均由主创陆思颖独立完成。韦格格（北京航空航天大学 · 仪器科学与工程）负责项目展示。项目结合讯飞 iFLYBuds Nano+ 会议耳麦与多模型 AI 推理，对传统临床查房流程进行了智能化重构。</p>
 
                 <div class="about-authors">
                     <div class="author-card author-card-primary">
@@ -707,15 +772,15 @@
                                 陆思颖
                                 <span class="author-tag">主创</span>
                             </div>
-                            <div class="author-role">产品设计 · 落地页 · Android 工程</div>
+                            <div class="author-role">全部工程搭建 · 产品设计 · 落地页</div>
                         </div>
                     </div>
                     <div class="author-divider">×</div>
                     <div class="author-card">
-                        <div class="author-avatar" style="background: var(--grad-amber);">尹</div>
+                        <div class="author-avatar" style="background: var(--grad-amber);">韦</div>
                         <div class="author-info">
-                            <div class="author-name">尹佳芬</div>
-                            <div class="author-role">汇报演示 · 答辩 PPT</div>
+                            <div class="author-name">韦格格</div>
+                            <div class="author-role">北京航空航天大学 · 仪器科学与工程<br>项目展示</div>
                         </div>
                     </div>
                 </div>
@@ -737,7 +802,7 @@
                         <div class="about-doc-icon" style="background: var(--grad-amber);">&#128203;</div>
                         <div class="about-doc-text">
                             <div class="about-doc-title">CHANGELOG.md</div>
-                            <div class="about-doc-desc">0.2.0 模型升级 · UI 重构 · 0.1.0 MVP · Roadmap 路线图</div>
+                            <div class="about-doc-desc">0.3.0 录音可靠性 · 耳机诊断 · 0.2.0 模型升级</div>
                         </div>
                         <svg viewBox="0 0 24 24" width="16" height="16" class="about-doc-arrow"><path fill="currentColor" d="M5 12h14m-7-7l7 7-7 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
                     </a>
@@ -771,7 +836,7 @@
                     <svg viewBox="0 0 24 24" width="13" height="13" style="vertical-align:-2px;margin-right:4px"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zM6 20V4h7v5h5v11H6z"/></svg>
                     更新日志
                 </a>
-                <button type="button" class="js-info-modal footer-link">答辩演示</button>
+                <button type="button" class="js-info-modal footer-link">项目展示</button>
             </div>
             <div>
                 <h4>关于</h4>
@@ -782,7 +847,7 @@
         </div>
     </div>
     <div class="footer-bottom">
-        <div>© 2026 清华大学 · 数智健康医工交叉创新研究 夏季课程 · 陆思颖 × 尹佳芬</div>
+        <div>© 2026 清华大学 · 数智健康医工交叉创新研究 夏季课程 · 陆思颖 × 韦格格</div>
         <div>本项目为课程作业 · 落地页所有截图均来自实际 App 渲染</div>
     </div>
 </footer>
