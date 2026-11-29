@@ -237,16 +237,17 @@ python tools/convert_albert_tflite.py
 
 ## 团队
 
-| 成员 | 学校 / 院系 | 分工 |
-|---|---|---|
-| 陆思颖 | 清华大学 | 全部工程搭建 · 产品设计 · 落地页 |
-| 韦格格 | 北京航空航天大学 · 仪器科学与工程 | 项目展示 |
+| 成员 | 学校 / 院系 | 分工 | 邮箱 |
+|---|---|---|---|
+| 陆思颖 | 清华大学 | 全部工程搭建 · 产品设计 · 落地页 | lusiying25@mails.tsinghua.edu.cn |
+| 韦格格 | 北京航空航天大学 · 仪器科学与工程 | 项目展示 | wgg0638@buaa.edu.cn |
 
 清华大学「数智健康医工交叉创新研究」2026 夏季课程
 
 ## 联系
 
-邮箱：lusiying25@mails.tsinghua.edu.cn
+- 陆思颖：lusiying25@mails.tsinghua.edu.cn
+- 韦格格：wgg0638@buaa.edu.cn
 
 ## 许可
 

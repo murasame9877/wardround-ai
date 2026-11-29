@@ -548,8 +548,9 @@ git push --force
 ## 15. 联系方式
 
 - **项目主创**：陆思颖（全部工程搭建 · 产品设计 · 落地页）
-  - 邮箱：lusiying25@tsinghua.edu.cn
+  - 邮箱：lusiying25@mails.tsinghua.edu.cn
 - **项目展示**：韦格格（北京航空航天大学 · 仪器科学与工程）
+  - 邮箱：wgg0638@buaa.edu.cn
 - **课程背景**：清华大学 数智健康医工交叉创新研究 2026 夏季课程
 - **硬件 / ASR 技术支持**：讯飞 iFLYBuds Nano+（viaim 未来智能）
 - **课程作业声明**：本项目为课程作业，欢迎邮件交流反馈。
