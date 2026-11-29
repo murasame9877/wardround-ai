@@ -6,7 +6,6 @@ plugins {
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.hilt.android)
     alias(libs.plugins.ksp)
-    alias(libs.plugins.paparazzi)
 }
 
 // ============ 从 local.properties 读取 API Keys（不入 git） ============
@@ -26,13 +25,17 @@ android {
         applicationId = "com.example.wardround"
         minSdk = 24
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 3
+        versionName = "0.3.0"
 
         // 由 local.properties 注入的密钥（构建期固化到 BuildConfig.java）
         buildConfigField("String", "DEEPSEEK_API_KEY", "\"${prop("DEEPSEEK_API_KEY")}\"")
         buildConfigField("String", "VIAIM_API_KEY",    "\"${prop("VIAIM_API_KEY")}\"")
         buildConfigField("String", "VIAIM_APP_KEY",    "\"${prop("VIAIM_APP_KEY")}\"")
+        // 讯飞云端 ASR（语音听写）—— 独立于耳机 SDK，用于手机麦克风录音时的实时转写
+        buildConfigField("String", "IFLYTEK_ASR_APP_ID",     "\"${prop("IFLYTEK_ASR_APP_ID")}\"")
+        buildConfigField("String", "IFLYTEK_ASR_API_KEY",    "\"${prop("IFLYTEK_ASR_API_KEY")}\"")
+        buildConfigField("String", "IFLYTEK_ASR_API_SECRET", "\"${prop("IFLYTEK_ASR_API_SECRET")}\"")
     }
 
     buildTypes {
@@ -68,7 +71,9 @@ android {
 
 dependencies {
     // SDK
-    implementation(files("libs/VisionHeadsetOpen-v1.0.0.aar"))
+    implementation(files("libs/VisionHeadsetOpen-v1.1.0.aar"))
+    implementation(files("libs/SparkChain.aar"))
+    implementation(files("libs/Codec.aar"))
 
     // Compose
     implementation(platform(libs.compose.bom))
@@ -116,10 +121,3 @@ dependencies {
         artifact { type = "aar" }
     }
 }
-
-// ============ Paparazzi snapshot test source set ============
-// sourceSets {
-//     getByName("paparazzi").apply {
-//         java.srcDirs("src/test/java", "src/test/snapshots/java")
-//     }
-// }

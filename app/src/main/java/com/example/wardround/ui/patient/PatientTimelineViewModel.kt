@@ -24,7 +24,7 @@ data class PatientTimelineUiState(
     val birthDate: String = "",
     val medicalRecordNumber: String = "",
     val admissionDiagnosis: String = "",
-    val diseaseType: DiseaseType = DiseaseType.CEREBRAL_INFARCTION,
+    val diseaseType: DiseaseType = DiseaseType.UNKNOWN,
     val bedNumber: String = "",
     val attendingPhysician: String = "",
     val admissionCondition: String = "",

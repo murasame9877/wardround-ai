@@ -26,6 +26,6 @@ class FileServiceImpl @Inject constructor(
     }
 
     override fun getPcmDirectory(): File {
-        return File(context.cacheDir, "pcm")
+        return File(context.filesDir, "recordings")
     }
 }

@@ -19,6 +19,9 @@ interface ConflictEventDao {
     @Query("SELECT * FROM conflict_events WHERE conflictStatus = :status ORDER BY timestamp DESC")
     fun getByStatus(status: ConflictStatus): Flow<List<ConflictEventEntity>>
 
+    @Query("SELECT * FROM conflict_events ORDER BY timestamp DESC")
+    suspend fun getAllSync(): List<ConflictEventEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(event: ConflictEventEntity): Long
 
@@ -27,4 +30,7 @@ interface ConflictEventDao {
 
     @Query("UPDATE conflict_events SET conflictStatus = :status WHERE id = :id")
     suspend fun updateStatus(id: Long, status: ConflictStatus)
+
+    @Query("UPDATE conflict_events SET patientId = :patientId WHERE segmentId = :segmentId")
+    suspend fun updatePatientForSegment(segmentId: Long, patientId: Long)
 }

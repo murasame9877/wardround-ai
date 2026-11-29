@@ -286,6 +286,7 @@ private fun PatientDayGroupItem(
             modifier = Modifier.size(36.dp),
             shape = RoundedCornerShape(18.dp),
             color = when (group.patient.diseaseType) {
+                com.example.wardround.data.local.entity.DiseaseType.UNKNOWN -> TextHint.copy(alpha = 0.16f)
                 com.example.wardround.data.local.entity.DiseaseType.CEREBRAL_INFARCTION -> Primary.copy(alpha = 0.12f)
                 com.example.wardround.data.local.entity.DiseaseType.JOINT_REPLACEMENT -> Secondary.copy(alpha = 0.12f)
                 com.example.wardround.data.local.entity.DiseaseType.SPINAL_CORD_INJURY -> Warning.copy(alpha = 0.12f)
@@ -297,6 +298,7 @@ private fun PatientDayGroupItem(
                     fontSize = 14.sp,
                     fontWeight = FontWeight.Bold,
                     color = when (group.patient.diseaseType) {
+                        com.example.wardround.data.local.entity.DiseaseType.UNKNOWN -> TextHint
                         com.example.wardround.data.local.entity.DiseaseType.CEREBRAL_INFARCTION -> Primary
                         com.example.wardround.data.local.entity.DiseaseType.JOINT_REPLACEMENT -> Secondary
                         com.example.wardround.data.local.entity.DiseaseType.SPINAL_CORD_INJURY -> Warning

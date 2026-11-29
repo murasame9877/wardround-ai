@@ -402,6 +402,7 @@ private fun ManualSupplementSection(diseaseType: String) {
                     "脑梗死" -> "疾病专属字段：NIHSS评分、TOAST分型、梗死部位、血管评估"
                     "关节置换术后" -> "疾病专属字段：关节活动度、伤口愈合情况、假体位置评估"
                     "脊髓损伤" -> "疾病专属字段：ASIA分级、感觉平面、运动平面、神经损伤平面"
+                    "需核对" -> "请先核对疾病类型，再展示对应的专属字段"
                     else -> "暂无该疾病类型的专属字段"
                 },
                 fontSize = 13.sp,

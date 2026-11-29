@@ -3,6 +3,7 @@ package com.example.wardround.domain.analyzer
 import android.util.Log
 import com.example.wardround.data.local.entity.TensionLevel
 import com.example.wardround.domain.analyzer.EmotionAnalyzer.Emotion
+import kotlin.math.roundToInt
 
 /**
  * 冲突检测结果
@@ -73,7 +74,7 @@ class ConflictDetector(
             acousticScore * 0.20f
         ) * 100f
 
-        val score = weightedScore.toInt().coerceIn(0, 100)
+        val score = weightedScore.roundToInt().coerceIn(0, 100)
 
         val level = when {
             score <= normalThreshold -> TensionLevel.NORMAL

@@ -44,6 +44,13 @@ fun HomeScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var patientToDelete by remember { mutableStateOf<Long?>(null) }
 
+    LaunchedEffect(uiState.navigateToPatientId) {
+        uiState.navigateToPatientId?.let { patientId ->
+            viewModel.consumePatientNavigation()
+            onPatientClick(patientId)
+        }
+    }
+
     patientToDelete?.let { id ->
         AlertDialog(
             onDismissRequest = { patientToDelete = null },
@@ -98,6 +105,60 @@ fun HomeScreen(
             verticalArrangement = Arrangement.spacedBy(10.dp),
             contentPadding = PaddingValues(vertical = 12.dp)
         ) {
+            // 语音助手入口
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            "查房助手",
+                            style = MaterialTheme.typography.headlineSmall,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "点击麦克风，问一句患者病情",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary
+                        )
+                    }
+                    FilledTonalIconButton(
+                        onClick = { viewModel.startVoiceQuery() },
+                        enabled = !uiState.isVoiceQuerying
+                    ) {
+                        if (uiState.isVoiceQuerying) {
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(20.dp),
+                                strokeWidth = 2.dp
+                            )
+                        } else {
+                            Icon(
+                                Icons.Default.RecordVoiceOver,
+                                contentDescription = "语音查病历"
+                            )
+                        }
+                    }
+                }
+            }
+
+            uiState.voiceStatus?.let { status ->
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = status,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+
             // 今日摘要卡片
             item {
                 TodaySummaryCard(
@@ -317,7 +378,7 @@ private fun AddPatientDialog(
     var birthDate by remember { mutableStateOf("") }
     var medicalRecordNumber by remember { mutableStateOf("") }
     var admissionDiagnosis by remember { mutableStateOf("") }
-    var selectedDiseaseType by remember { mutableStateOf(DiseaseType.CEREBRAL_INFARCTION) }
+    var selectedDiseaseType by remember { mutableStateOf(DiseaseType.UNKNOWN) }
     var bedNumber by remember { mutableStateOf("") }
     var attendingPhysician by remember { mutableStateOf("") }
     var admissionCondition by remember { mutableStateOf("") }
@@ -601,6 +662,7 @@ private fun EnhancedPatientCard(
     onClick: () -> Unit
 ) {
     val diseaseColor = when (patient.diseaseType) {
+        DiseaseType.UNKNOWN -> WarmGray500
         DiseaseType.CEREBRAL_INFARCTION -> Teal500
         DiseaseType.JOINT_REPLACEMENT -> WarmGray500
         DiseaseType.SPINAL_CORD_INJURY -> SoftAmber

@@ -44,6 +44,7 @@ fun PatientCard(
                 modifier = Modifier.size(44.dp),
                 shape = RoundedCornerShape(22.dp),
                 color = when (patient.diseaseType) {
+                    DiseaseType.UNKNOWN -> TextHint.copy(alpha = 0.16f)
                     DiseaseType.CEREBRAL_INFARCTION -> Primary.copy(alpha = 0.15f)
                     DiseaseType.JOINT_REPLACEMENT -> Secondary.copy(alpha = 0.15f)
                     DiseaseType.SPINAL_CORD_INJURY -> Warning.copy(alpha = 0.15f)
@@ -55,6 +56,7 @@ fun PatientCard(
                         fontSize = 18.sp,
                         fontWeight = FontWeight.Bold,
                         color = when (patient.diseaseType) {
+                            DiseaseType.UNKNOWN -> TextHint
                             DiseaseType.CEREBRAL_INFARCTION -> Primary
                             DiseaseType.JOINT_REPLACEMENT -> Secondary
                             DiseaseType.SPINAL_CORD_INJURY -> Warning

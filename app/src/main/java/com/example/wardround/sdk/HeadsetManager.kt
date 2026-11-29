@@ -9,6 +9,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -18,8 +20,12 @@ import com.example.wardround.BuildConfig
 import com.vision.headset.open.VHOError
 import com.vision.headset.open.VHOManager
 import com.vision.headset.open.VHOManagerConfig
+import com.vision.headset.open.VHOEmotionDetectedEvent
+import com.vision.headset.open.VHOProsodyDetectedEvent
 import com.vision.headset.open.VHORecordListener
 import com.vision.headset.open.VHORecordType
+import com.vision.headset.open.VHOSpeakerEvent
+import com.vision.headset.open.VHOTextStreamAbility
 import com.vision.headset.open.VHOTextStreamResult
 import com.vision.headset.open.VHOTextStreamResultType
 import com.vision.headset.open.auth.VHOCredentials
@@ -27,13 +33,19 @@ import com.vision.headset.open.auth.VHODeviceVerifyPolicy
 import com.vision.headset.sdk.OnConnectChangeListener
 import com.vision.headset.sdk.OnResultListener
 import com.vision.headset.sdk.entity.PowerEntity
+import com.vision.headset.sdk.entity.SNEntity
 import com.vision.headset.sdk.enums.GaiaConnectStatus
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.suspendCancellableCoroutine
 import javax.inject.Inject
 import javax.inject.Singleton
+import kotlin.coroutines.resume
 
 data class HeadsetState(
     val isBluetoothEnabled: Boolean = false,
@@ -45,6 +57,11 @@ data class HeadsetState(
     val rightPower: Int = -1,
     val deviceName: String = "",
     val deviceMac: String = "",
+    val deviceSn: String = "",
+    val enabledServices: String = "",
+    val hasTextStream: Boolean = false,
+    val authError: String? = null,
+    val lastConnectError: String = "",
     val statusText: String = "未连接"
 )
 
@@ -53,7 +70,20 @@ data class AsrResult(
     val isFinal: Boolean,
     val beginTime: Float = 0f,
     val endTime: Float = 0f,
-    val sentenceId: String = ""
+    val sentenceId: String = "",
+    val utteranceId: String? = null,
+    val sessionFinal: Boolean = false
+)
+
+data class SpeakerAssignment(
+    val speakerId: String,
+    val speakerLabel: String,
+    val switched: Boolean
+)
+
+data class ProsodySignal(
+    val speechRate: Double?,
+    val volume: Double?
 )
 
 @Singleton
@@ -81,6 +111,20 @@ class HeadsetManager @Inject constructor(
     private val _asrErrorMessage = MutableStateFlow<String?>(null)
     val asrErrorMessage: StateFlow<String?> = _asrErrorMessage.asStateFlow()
 
+    private val _speakerAssignments = MutableSharedFlow<SpeakerAssignment>(extraBufferCapacity = 32)
+    val speakerAssignments: SharedFlow<SpeakerAssignment> = _speakerAssignments.asSharedFlow()
+
+    private val _voiceEmotion = MutableSharedFlow<String>(extraBufferCapacity = 16)
+    val voiceEmotion: SharedFlow<String> = _voiceEmotion.asSharedFlow()
+
+    private val _prosody = MutableSharedFlow<ProsodySignal>(extraBufferCapacity = 16)
+    val prosody: SharedFlow<ProsodySignal> = _prosody.asSharedFlow()
+
+    private var stableSpeakerId: String? = null
+    private var stableSpeakerLabel: String = ""
+    private var pendingSpeakerId: String? = null
+    private var pendingSpeakerCount = 0
+
     private var asrListener: ((AsrResult) -> Unit)? = null
     private var recordStartTimeMs: Long = 0L
     private var asrRetryCount = 0
@@ -91,6 +135,7 @@ class HeadsetManager @Inject constructor(
     private val connectHandler = Handler(Looper.getMainLooper())
     private var connectRetryRunnable: Runnable? = null
     private var sdkReady = false
+    private var isInitializing = false
 
     // ===== API 凭证（从 BuildConfig 注入，构建期由 local.properties 注入） =====
     // local.properties 受 .gitignore 保护，真实密钥不会进入任何 git 仓库
@@ -127,10 +172,12 @@ class HeadsetManager @Inject constructor(
                 GaiaConnectStatus.CONNECT_ERROR -> {
                     isConnecting = false
                     val errDetail = VHOHeadsetConnectHelper.explainErrorCode(info)
-                    Log.w(TAG, "连接失败: $errDetail")
+                    val lastError = runCatching { VHOManager.lastConnectError() }.getOrNull().orEmpty()
+                    Log.w(TAG, "连接失败: $errDetail lastConnectError=$lastError")
                     updateState {
                         it.copy(
                             isSppConnected = false,
+                            lastConnectError = lastError.ifBlank { errDetail },
                             statusText = "连接失败 — ${errDetail.take(40)}"
                         )
                     }
@@ -141,7 +188,8 @@ class HeadsetManager @Inject constructor(
         }
 
         override fun onConnectReady(targetMac: String?) {
-            Log.d(TAG, "onConnectReady: mac=$targetMac deviceVerified=${VHOManager.isDeviceVerified()}")
+            val verifiedNow = runCatching { VHOManager.isDeviceVerified() }.getOrDefault(false)
+            Log.d(TAG, "onConnectReady: mac=$targetMac deviceVerified=$verifiedNow")
             isConnecting = false
             connectRetryCount = 0
             cancelConnectRetry()
@@ -150,15 +198,55 @@ class HeadsetManager @Inject constructor(
                     it.copy(
                         deviceMac = mac,
                         isSppConnected = true,
-                        isDeviceVerified = VHOManager.isDeviceVerified(),
+                        isDeviceVerified = verifiedNow,
+                        lastConnectError = "",
                         statusText = "耳机已就绪"
                     )
                 }
             }
+            // 设备校验通常比 onConnectReady 稍晚完成，延迟刷新 UI 状态
+            if (!verifiedNow) {
+                refreshDeviceVerification(0)
+            }
+            querySn()
             // 与 Demo 一致：SPP 就绪后初始化 SBC 音频通道
             initSbc()
             queryPower()
         }
+    }
+
+    private fun refreshDeviceVerification(attempt: Int) {
+        connectHandler.postDelayed({
+            val verified = runCatching { VHOManager.isDeviceVerified() }.getOrDefault(false)
+            if (verified) {
+                Log.d(TAG, "device verify refreshed: success=true")
+                updateState { it.copy(isDeviceVerified = true) }
+            } else if (attempt < 5 && _headsetState.value.isSppConnected) {
+                refreshDeviceVerification(attempt + 1)
+            } else {
+                Log.w(TAG, "device verify refreshed: still=false attempt=$attempt")
+            }
+        }, if (attempt == 0) 400L else 800L)
+    }
+
+    private fun querySn() {
+        VHOManager.getSN(object : OnResultListener<SNEntity> {
+            override fun onResult(entity: SNEntity?) {
+                entity ?: return
+                val sn = listOfNotNull(
+                    entity.left?.takeIf { it.isNotBlank() }?.let { "L:$it" },
+                    entity.right?.takeIf { it.isNotBlank() }?.let { "R:$it" },
+                    entity.box?.takeIf { it.isNotBlank() }?.let { "盒:$it" }
+                ).joinToString(" ")
+                if (sn.isNotBlank()) {
+                    updateState { it.copy(deviceSn = sn) }
+                }
+            }
+
+            override fun onError(code: Int, msg: String?) {
+                Log.w(TAG, "getSN failed: $code $msg")
+            }
+        })
     }
 
     private fun scheduleRetryOrFallback(reason: String) {
@@ -216,15 +304,64 @@ class HeadsetManager @Inject constructor(
             _asrStatus.value = "转写已连接"
         }
 
+        override fun onTextStreamSessionReady(type: VHORecordType, enabledAbilities: List<String>) {
+            Log.d(TAG, "onTextStreamSessionReady: type=$type abilities=$enabledAbilities")
+        }
+
+        override fun onSpeakerDetected(event: VHOSpeakerEvent) {
+            Log.d(
+                TAG,
+                "SPEAKER detected: seg=${event.segmentId} id=${event.speakerId} " +
+                    "label=${event.speakerLabel} changed=${event.changed}"
+            )
+            handleSpeakerEvent(event)
+        }
+
+        override fun onSpeakerChanged(event: VHOSpeakerEvent) {
+            Log.d(
+                TAG,
+                "SPEAKER changed: seg=${event.segmentId} id=${event.speakerId} " +
+                    "label=${event.speakerLabel} changed=${event.changed}"
+            )
+            handleSpeakerEvent(event)
+        }
+
+        override fun onEmotionDetected(event: VHOEmotionDetectedEvent) {
+            val emotion = event.emotion?.takeIf { it.isNotBlank() } ?: return
+            Log.d(TAG, "EMOTION detected: seg=${event.segmentId} emotion=$emotion text=${event.text}")
+            _voiceEmotion.tryEmit(emotion)
+        }
+
+        override fun onProsodyDetected(event: VHOProsodyDetectedEvent) {
+            Log.d(
+                TAG,
+                "PROSODY detected: seg=${event.segmentId} rate=${event.speechRate} volume=${event.volume}"
+            )
+            if (event.speechRate == null && event.volume == null) return
+            _prosody.tryEmit(
+                ProsodySignal(
+                    speechRate = event.speechRate,
+                    volume = event.volume
+                )
+            )
+        }
+
         override fun onTextStreamResult(result: VHOTextStreamResult) {
             val asrResult = AsrResult(
                 text = result.text ?: "",
                 isFinal = result.type == VHOTextStreamResultType.Final,
                 beginTime = result.beginTime.toFloat(),
                 endTime = result.endTime.toFloat(),
-                sentenceId = result.sentenceId ?: ""
+                sentenceId = result.sentenceId ?: "",
+                utteranceId = result.utteranceId,
+                sessionFinal = result.sessionFinal
             )
-            Log.d(TAG, "ASR: ${if (asrResult.isFinal) "FINAL" else "PARTIAL"} text=${asrResult.text}")
+            Log.d(
+                TAG,
+                "ASR: ${if (asrResult.isFinal) "FINAL" else "PARTIAL"} " +
+                    "sessionFinal=${asrResult.sessionFinal} " +
+                    "sentenceId=${result.sentenceId} utteranceId=${result.utteranceId} text=${asrResult.text}"
+            )
 
             if (asrResult.isFinal) {
                 _asrResults.value = _asrResults.value + asrResult
@@ -277,8 +414,59 @@ class HeadsetManager @Inject constructor(
         }
     }
 
+    /**
+     * SDK 的 speaker-id 在单人场景下可能短暂误判为新说话人。
+     * 只有同一个新 speaker 连续出现两句话才真正切换；否则归入当前说话人。
+     */
+    private fun handleSpeakerEvent(event: VHOSpeakerEvent) {
+        val id = event.speakerId?.takeIf { it.isNotBlank() }
+            ?: event.speakerLabel?.takeIf { it.isNotBlank() }
+            ?: return
+        val label = event.speakerLabel?.takeIf { it.isNotBlank() } ?: "Speaker $id"
+        val stable = stableSpeakerId
+
+        val assignment = when {
+            stable == null -> {
+                stableSpeakerId = id
+                stableSpeakerLabel = label
+                pendingSpeakerId = null
+                pendingSpeakerCount = 0
+                SpeakerAssignment(id, label, switched = true)
+            }
+            id == stable -> {
+                pendingSpeakerId = null
+                pendingSpeakerCount = 0
+                SpeakerAssignment(stable, stableSpeakerLabel, switched = false)
+            }
+            pendingSpeakerId == id -> {
+                pendingSpeakerCount++
+                if (pendingSpeakerCount >= 2) {
+                    stableSpeakerId = id
+                    stableSpeakerLabel = label
+                    pendingSpeakerId = null
+                    pendingSpeakerCount = 0
+                    SpeakerAssignment(id, label, switched = true)
+                } else {
+                    SpeakerAssignment(stable, stableSpeakerLabel, switched = false)
+                }
+            }
+            else -> {
+                pendingSpeakerId = id
+                pendingSpeakerCount = 1
+                SpeakerAssignment(stable, stableSpeakerLabel, switched = false)
+            }
+        }
+        Log.d(TAG, "speaker assignment: id=${assignment.speakerId} switched=${assignment.switched}")
+        _speakerAssignments.tryEmit(assignment)
+    }
+
     // ── 初始化 ──
     fun initialize() {
+        if (isInitializing) {
+            Log.d(TAG, "initialize already running, skipped")
+            return
+        }
+        isInitializing = true
         updateState { it.copy(statusText = "正在初始化SDK…") }
         try {
             // 与 Demo 保持一致：使用 Auto 策略进行设备校验
@@ -288,15 +476,23 @@ class HeadsetManager @Inject constructor(
                 appSecret = appSecret,
                 deviceVerifyPolicy = VHODeviceVerifyPolicy.Auto
             ) { success, info, error ->
-                Log.d(TAG, "SDK initialize: success=$success hasTextStream=${info?.hasTextStream} error=$error")
+                isInitializing = false
+                val services = info?.enabledServiceIds?.joinToString(", ").orEmpty()
+                val hasTextStream = info?.hasTextStream == true
+                Log.d(
+                    TAG,
+                    "SDK initialize: success=$success services=[$services] hasTextStream=$hasTextStream error=$error"
+                )
                 sdkReady = true
                 if (success) {
-                    val hasTextStream = info?.hasTextStream == true
                     val statusMsg = if (hasTextStream) "初始化完成，耳机连接后自动接入"
                         else "初始化完成，但text-stream未开通"
                     updateState {
                         it.copy(
                             isAppVerified = true,
+                            enabledServices = services,
+                            hasTextStream = hasTextStream,
+                            authError = error,
                             statusText = statusMsg
                         )
                     }
@@ -309,12 +505,19 @@ class HeadsetManager @Inject constructor(
                     tryAutoConnect()
                 } else {
                     updateState {
-                        it.copy(isAppVerified = false, statusText = "凭证验证失败，请点击连接耳机")
+                        it.copy(
+                            isAppVerified = false,
+                            enabledServices = services,
+                            hasTextStream = hasTextStream,
+                            authError = error,
+                            statusText = "凭证验证失败，请点击连接耳机"
+                        )
                     }
                     Log.w(TAG, "凭证验证失败: $error，继续尝试连接耳机")
                 }
             }
         } catch (e: Exception) {
+            isInitializing = false
             Log.e(TAG, "SDK initialize exception: ${e.message}", e)
             sdkReady = true  // 允许后续重试（对齐 Demo）
             updateState { it.copy(statusText = "初始化异常: ${e.message}") }
@@ -369,7 +572,13 @@ class HeadsetManager @Inject constructor(
             ?: bondedDevices.firstOrNull()
 
         if (preferred != null) {
-            updateState { it.copy(statusText = "正在连接 ${preferred.name}…") }
+            updateState {
+                it.copy(
+                    deviceName = preferred.name,
+                    deviceMac = preferred.mac,
+                    statusText = "正在连接 ${preferred.name}…"
+                )
+            }
             Log.d(TAG, "MAC直连: ${preferred.name} ${preferred.mac}")
             Log.d(TAG, "配对设备: ${bondedDevices.map { "${it.name}(${it.mac})" }}")
             isConnecting = true
@@ -410,10 +619,16 @@ class HeadsetManager @Inject constructor(
     private fun tryAutoConnect() {
         if (!sdkReady || !VHOManager.isBluetoothEnabled() || VHOManager.isConnectSPP()) return
         val bonded = VHOHeadsetConnectHelper.listBondedDevices(context)
-        val hasIflybuds = bonded.any { it.autoMatchByPrefix }
-        if (hasIflybuds) {
+        val matched = bonded.firstOrNull { it.autoMatchByPrefix }
+        if (matched != null) {
             Log.d(TAG, "tryAutoConnect: 检测到已配对iFLYBUDS，自动连接")
-            updateState { it.copy(statusText = "自动连接耳机中…") }
+            updateState {
+                it.copy(
+                    deviceName = matched.name,
+                    deviceMac = matched.mac,
+                    statusText = "自动连接耳机中…"
+                )
+            }
             connectHandler.postDelayed({ scanAndConnect() }, 500L)
         }
     }
@@ -543,9 +758,10 @@ class HeadsetManager @Inject constructor(
     fun startRecording(pcmSavePath: String) {
         // 检查 SDK 凭证是否已验证
         if (!VHOManager.isAppVerified()) {
-            Log.e(TAG, "startRecording blocked: SDK 凭证未就绪")
-            _asrStatus.value = "SDK凭证未就绪"
-            _asrErrorMessage.value = "开放平台凭证未就绪，请等待初始化完成后再试"
+            Log.w(TAG, "startRecording blocked: SDK 凭证未就绪，尝试重新初始化")
+            _asrStatus.value = "正在重新校验凭证…"
+            _asrErrorMessage.value = "开放平台凭证状态已失效，正在重新校验，请稍后重试"
+            initialize()
             return
         }
 
@@ -556,19 +772,27 @@ class HeadsetManager @Inject constructor(
         _partialText.value = ""
         _asrStatus.value = "等待转写连接…"
         _asrErrorMessage.value = null
+        stableSpeakerId = null
+        stableSpeakerLabel = ""
+        pendingSpeakerId = null
+        pendingSpeakerCount = 0
 
         try {
             // ① 初始化 SBC
             runCatching { VHOManager.initSBC() }
                 .onFailure { Log.w(TAG, "initSBC (pre) failed: ${it.message}") }
 
-            // ② configure（MockPass 跳过远端设备校验）
+            // ② configure（与官方 Demo 一致：使用 SDK 内置设备校验）
             VHOManager.configure(
                 VHOManagerConfig(
                     credentials = credentials,
-                    deviceVerifyPolicy = VHODeviceVerifyPolicy.MockPass,
+                    deviceVerifyPolicy = VHODeviceVerifyPolicy.Auto,
                     productModel = null,
-                    abilities = emptyList(),
+                    abilities = listOf(
+                        VHOTextStreamAbility.SPEAKER_ID,
+                        VHOTextStreamAbility.EMOTION_ID,
+                        VHOTextStreamAbility.PROSODY
+                    ),
                     pcmSavePath = pcmSavePath,
                     sampleRate = 16000,
                     chunkMs = 200,
@@ -576,7 +800,7 @@ class HeadsetManager @Inject constructor(
                     enableSpeakerChannel = false,
                 )
             )
-            Log.d(TAG, "Configure done, pcm=$pcmSavePath textStream=true verifyPolicy=MockPass")
+            Log.d(TAG, "Configure done, pcm=$pcmSavePath textStream=true verifyPolicy=Auto")
 
             // ③ 设置录音监听（文本流回调）
             VHOManager.setRecordListener(recordListener)
@@ -615,6 +839,99 @@ class HeadsetManager @Inject constructor(
         }
     }
 
+    /**
+     * 短时耳机语音提问。SDK 的文本流只能挂在现场录音会话上，
+     * 因此这里启动一次不落盘的临时录音，拿到第一句 final 后立即停止。
+     */
+    suspend fun listenForQuestion(timeoutMs: Long = 8_000L): Result<String> =
+        suspendCancellableCoroutine { continuation ->
+            if (_headsetState.value.isRecording) {
+                if (continuation.isActive) {
+                    continuation.resume(Result.failure(Exception("正在查房录音，无法同时提问")))
+                }
+                return@suspendCancellableCoroutine
+            }
+            if (!isSppConnected()) {
+                if (continuation.isActive) {
+                    continuation.resume(Result.failure(Exception("请先连接耳机")))
+                }
+                return@suspendCancellableCoroutine
+            }
+            if (!runCatching { VHOManager.isAppVerified() }.getOrDefault(false)) {
+                if (continuation.isActive) {
+                    continuation.resume(Result.failure(Exception("开放平台凭证未就绪")))
+                }
+                return@suspendCancellableCoroutine
+            }
+
+            var finished = false
+            var timeoutRunnable: Runnable? = null
+
+            fun finish(result: Result<String>) {
+                if (finished) return
+                finished = true
+                timeoutRunnable?.let { connectHandler.removeCallbacks(it) }
+                runCatching { VHOManager.stopLiveRecord() }
+                runCatching { VHOManager.setRecordListener(null) }
+                if (continuation.isActive) continuation.resume(result)
+            }
+
+            timeoutRunnable = Runnable {
+                finish(Result.failure(Exception("没有听到问题，请再试一次")))
+            }
+
+            val listener = object : VHORecordListener {
+                override fun onTextStreamStarted(type: VHORecordType) {
+                    Log.d(TAG, "query text stream started")
+                }
+
+                override fun onTextStreamResult(result: VHOTextStreamResult) {
+                    if (result.type == VHOTextStreamResultType.Final) {
+                        val text = result.text?.trim().orEmpty()
+                        if (text.isNotBlank()) {
+                            Log.d(TAG, "query recognized: $text")
+                            finish(Result.success(text))
+                        }
+                    }
+                }
+
+                override fun onTextStreamEnded(type: VHORecordType, error: VHOError?) {
+                    if (!finished) {
+                        finish(Result.failure(Exception(error?.message ?: "语音会话已结束")))
+                    }
+                }
+
+                override fun onTextStreamStartFailed(type: VHORecordType, error: VHOError) {
+                    finish(Result.failure(Exception("语音识别启动失败: ${error.message}")))
+                }
+            }
+
+            try {
+                VHOManager.configure(
+                    VHOManagerConfig(
+                        credentials = credentials,
+                        deviceVerifyPolicy = VHODeviceVerifyPolicy.Auto,
+                        productModel = null,
+                        abilities = emptyList(),
+                        pcmSavePath = null,
+                        sampleRate = 16000,
+                        chunkMs = 200,
+                        textStreamEnabled = true,
+                        enableSpeakerChannel = false
+                    )
+                )
+                runCatching { VHOManager.initSBC() }
+                VHOManager.setRecordListener(listener)
+                VHOManager.startLiveRecord()
+                timeoutRunnable?.let { connectHandler.postDelayed(it, timeoutMs) }
+                continuation.invokeOnCancellation {
+                    finish(Result.failure(Exception("已取消")))
+                }
+            } catch (e: Exception) {
+                finish(Result.failure(e))
+            }
+        }
+
     fun setAsrListener(listener: (AsrResult) -> Unit) {
         asrListener = listener
     }
@@ -624,13 +941,32 @@ class HeadsetManager @Inject constructor(
     fun getRecordDurationMs(): Long =
         if (_headsetState.value.isRecording) System.currentTimeMillis() - recordStartTimeMs else 0L
 
-    fun release() {
+    fun hasWiredHeadset(): Boolean {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            audioManager.getDevices(AudioManager.GET_DEVICES_INPUTS)
+                .any { it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES }
+        } else {
+            @Suppress("DEPRECATION")
+            audioManager.isWiredHeadsetOn()
+        }
+    }
+
+    /**
+     * 页面退出时调用：只清理本页状态，不调用 VHOManager.release()。
+     * 1.1.0 的 release 会清空鉴权/文本流会话，导致再次进入录音页时
+     * isAppVerified=false；这里保留 SDK 与蓝牙广播，保证可以连续录音。
+     */
+    fun releaseForScreen() {
+        cancelConnectRetry()
+        updateState { it.copy(isRecording = false) }
+    }
+
+    /** 进程退出时调用：完整释放 SDK 与蓝牙广播。 */
+    fun destroy() {
         cancelConnectRetry()
         unregisterBluetoothReceiver()
         try { VHOManager.release() } catch (_: Exception) {}
-    }
-
-    fun destroy() {
         try { VHOManager.destroy() } catch (_: Exception) {}
     }
 

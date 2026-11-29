@@ -16,6 +16,9 @@ interface MedicalRecordDao {
     @Query("SELECT * FROM medical_records WHERE id = :id")
     suspend fun getById(id: Long): MedicalRecordEntity?
 
+    @Query("SELECT * FROM medical_records ORDER BY date DESC")
+    suspend fun getAllSync(): List<MedicalRecordEntity>
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(record: MedicalRecordEntity): Long
 

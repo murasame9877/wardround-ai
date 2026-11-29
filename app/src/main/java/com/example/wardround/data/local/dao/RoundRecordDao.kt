@@ -21,6 +21,9 @@ interface RoundRecordDao {
     @Query("SELECT * FROM round_records WHERE hasConflict = 1 ORDER BY date DESC")
     fun getConflictRecords(): Flow<List<RoundRecordEntity>>
 
+    @Query("SELECT * FROM round_records ORDER BY date DESC")
+    suspend fun getAllSync(): List<RoundRecordEntity>
+
     @Query("SELECT DISTINCT date FROM round_records ORDER BY date DESC")
     fun getAllDates(): Flow<List<String>>
 

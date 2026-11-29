@@ -56,6 +56,9 @@ object TextConflictAnalyzer {
 
     // ========== 重度威胁：权重 0.9 ==========
     private val severeKeywords = listOf(
+        // 明确投诉/维权：临床场景已经是高风险信号
+        "投诉", "举报", "找你们领导", "找院长", "找主任",
+        "要说法", "讨说法", "维权", "曝光", "起诉", "报警",
         // 暴力威胁
         "打人", "打死", "打死你", "弄死你", "杀了你",
         "砍死", "捅死", "废了你", "打断你的腿",
@@ -119,11 +122,17 @@ object TextConflictAnalyzer {
                 keywordScore = maxOf(keywordScore, 0.9f)
             }
         }
+        var moderateCount = 0
         for (kw in moderateKeywords) {
             if (text.contains(kw)) {
                 keywordsHit.add(kw)
-                keywordScore = maxOf(keywordScore, 0.6f)
+                moderateCount++
             }
+        }
+        if (moderateCount > 0) {
+            // 多个中度词累计，避免“投诉+找院长+要说法”仍只有 0.6
+            val moderateScore = (0.6f + 0.1f * (moderateCount - 1)).coerceAtMost(0.85f)
+            keywordScore = maxOf(keywordScore, moderateScore)
         }
         var mildCount = 0
         for (kw in mildKeywords) {
@@ -137,7 +146,7 @@ object TextConflictAnalyzer {
         for (kw in emotionKeywords) {
             if (text.contains(kw)) {
                 keywordsHit.add(kw)
-                keywordScore = maxOf(keywordScore, 0.2f * keywordScore.coerceAtLeast(0.5f))
+                keywordScore = (keywordScore + 0.08f).coerceAtMost(1f)
             }
         }
 

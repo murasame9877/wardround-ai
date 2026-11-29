@@ -12,7 +12,8 @@ import javax.inject.Singleton
 class RoundRepository @Inject constructor(
     private val roundRecordDao: RoundRecordDao,
     private val transcriptSegmentDao: TranscriptSegmentDao,
-    private val medicalRecordDao: MedicalRecordDao
+    private val medicalRecordDao: MedicalRecordDao,
+    private val conflictEventDao: ConflictEventDao
 ) {
     // ---- Round Records ----
 
@@ -81,8 +82,13 @@ class RoundRepository @Inject constructor(
     suspend fun addSegments(segments: List<TranscriptSegmentEntity>) =
         transcriptSegmentDao.insertAll(segments)
 
-    suspend fun matchPatientToSegment(segmentId: Long, patientId: Long, patientName: String) =
+    suspend fun matchPatientToSegment(segmentId: Long, patientId: Long, patientName: String) {
         transcriptSegmentDao.matchPatient(segmentId, patientId, patientName)
+        conflictEventDao.updatePatientForSegment(segmentId, patientId)
+    }
+
+    suspend fun unmatchPatientFromSegment(segmentId: Long) =
+        transcriptSegmentDao.unmatchPatient(segmentId)
 
     // ---- Medical Records ----
 

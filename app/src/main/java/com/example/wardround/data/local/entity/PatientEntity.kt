@@ -26,12 +26,14 @@ data class PatientEntity(
 )
 
 enum class DiseaseType {
+    UNKNOWN,               // 需核对
     CEREBRAL_INFARCTION,  // 脑梗死
     JOINT_REPLACEMENT,     // 关节置换术后
     SPINAL_CORD_INJURY;    // 脊髓损伤
 
     val displayName: String
         get() = when (this) {
+            UNKNOWN -> "需核对"
             CEREBRAL_INFARCTION -> "脑梗死"
             JOINT_REPLACEMENT -> "关节置换术后"
             SPINAL_CORD_INJURY -> "脊髓损伤"

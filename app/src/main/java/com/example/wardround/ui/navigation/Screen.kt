@@ -29,6 +29,7 @@ sealed class Screen(val route: String) {
         fun createRoute(eventId: Long) = "conflict_detail/$eventId"
     }
     data object Settings : Screen("settings")
+    data object TemplateManager : Screen("template_manager")
 }
 
 data class BottomNavItem(

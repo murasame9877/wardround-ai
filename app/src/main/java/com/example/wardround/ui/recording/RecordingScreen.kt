@@ -1,8 +1,10 @@
 package com.example.wardround.ui.recording
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.*
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -25,6 +27,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import com.example.wardround.data.local.entity.TensionLevel
+import com.example.wardround.domain.recording.AudioSource
+import com.example.wardround.domain.recording.TranscriptLine
 import com.example.wardround.sdk.HeadsetState
 import com.example.wardround.ui.theme.*
 
@@ -35,6 +39,10 @@ fun RecordingScreen(
 ) {
     val viewModel: RecordingViewModel = hiltViewModel()
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+
+    BackHandler(enabled = uiState.isRecording) {
+        viewModel.stopRecording()
+    }
 
     // 录音结束后跳转
     LaunchedEffect(uiState.isRecordingEnded, uiState.roundRecordId) {
@@ -50,9 +58,12 @@ fun RecordingScreen(
                 segmentCount = uiState.segmentCount,
                 transcriptLines = uiState.transcriptLines,
                 partialText = uiState.partialText,
+                partialSpeakerId = uiState.partialSpeakerId,
                 tensionLevel = uiState.tensionLevel,
                 tensionScore = uiState.tensionScore,
                 asrStatus = uiState.asrStatus,
+                asrErrorMessage = uiState.asrErrorMessage,
+                audioSource = uiState.audioSource,
                 onStopRecording = { viewModel.stopRecording() },
                 onBack = onNavigateBack
             )
@@ -60,8 +71,11 @@ fun RecordingScreen(
             RecordingIdleContent(
                 headsetState = uiState.headsetState,
                 isHeadsetReady = uiState.isHeadsetReady,
+                audioSource = uiState.audioSource,
+                hasHeadset = uiState.hasHeadset,
                 onStartRecording = { viewModel.startRecording() },
                 onConnectHeadset = { viewModel.connectHeadset() },
+                onSelectAudioSource = { viewModel.selectAudioSource(it) },
                 onBack = onNavigateBack
             )
         }
@@ -73,10 +87,19 @@ fun RecordingScreen(
 private fun RecordingIdleContent(
     headsetState: HeadsetState,
     isHeadsetReady: Boolean,
+    audioSource: AudioSource,
+    hasHeadset: Boolean,
     onStartRecording: () -> Unit,
     onConnectHeadset: () -> Unit,
+    onSelectAudioSource: (AudioSource) -> Unit,
     onBack: () -> Unit
 ) {
+    val canStart = when (audioSource) {
+        AudioSource.PHONE_MIC -> true
+        AudioSource.HEADSET -> isHeadsetReady
+        AudioSource.SYSTEM_SPEECH -> true
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -95,12 +118,14 @@ private fun RecordingIdleContent(
             Text("查房录音", style = MaterialTheme.typography.titleLarge)
         }
 
-        // 耳机状态卡片
-        HeadsetConnectionCard(
+        // 当前音频来源 + 切换入口（合并原音源选择器与耳机状态卡片）
+        AudioSourceCard(
+            audioSource = audioSource,
             headsetState = headsetState,
             isHeadsetReady = isHeadsetReady,
+            onSelect = onSelectAudioSource,
             onConnect = onConnectHeadset,
-            modifier = Modifier.padding(horizontal = 20.dp, vertical = 12.dp)
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
 
         Spacer(modifier = Modifier.weight(1f))
@@ -112,19 +137,29 @@ private fun RecordingIdleContent(
         ) {
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 // 脉冲动画圆环
-                PulseCircle(isActive = isHeadsetReady)
+                PulseCircle(isActive = canStart)
                 Spacer(modifier = Modifier.height(24.dp))
 
+                val (statusTitle, statusSubtitle) = when {
+                    audioSource == AudioSource.HEADSET && isHeadsetReady ->
+                        "准备就绪" to "点击下方按钮开始查房"
+                    audioSource == AudioSource.HEADSET && !isHeadsetReady ->
+                        "等待耳机连接" to "请先连接 iFLYBUDS 耳机"
+                    audioSource == AudioSource.SYSTEM_SPEECH ->
+                        "系统语音识别" to "点击下方按钮开始查房"
+                    else ->
+                        "手机麦克风" to "点击下方按钮开始查房"
+                }
+
                 Text(
-                    if (isHeadsetReady) "准备就绪" else "等待耳机连接",
+                    statusTitle,
                     style = MaterialTheme.typography.headlineSmall,
-                    color = if (isHeadsetReady) MaterialTheme.colorScheme.primary
+                    color = if (canStart) MaterialTheme.colorScheme.primary
                     else MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 Spacer(modifier = Modifier.height(8.dp))
                 Text(
-                    if (isHeadsetReady) "点击下方按钮开始查房"
-                    else "请先连接 iFLYBUDS 耳机",
+                    statusSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -136,7 +171,7 @@ private fun RecordingIdleContent(
         // 开始按钮
         Button(
             onClick = onStartRecording,
-            enabled = isHeadsetReady,
+            enabled = canStart,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp)
@@ -147,7 +182,11 @@ private fun RecordingIdleContent(
                 disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
             )
         ) {
-            Icon(Icons.Default.Mic, contentDescription = null, modifier = Modifier.size(22.dp))
+            Icon(
+                if (audioSource == AudioSource.PHONE_MIC) Icons.Default.PhoneAndroid else Icons.Default.Mic,
+                contentDescription = null,
+                modifier = Modifier.size(22.dp)
+            )
             Spacer(modifier = Modifier.width(8.dp))
             Text("开始查房", style = MaterialTheme.typography.titleMedium)
         }
@@ -160,15 +199,24 @@ private fun RecordingIdleContent(
 private fun RecordingActiveContent(
     durationSeconds: Int,
     segmentCount: Int,
-    transcriptLines: List<String>,
+    transcriptLines: List<TranscriptLine>,
     partialText: String,
+    partialSpeakerId: String?,
     tensionLevel: TensionLevel,
     tensionScore: Int,
     asrStatus: String,
+    asrErrorMessage: String?,
+    audioSource: AudioSource,
     onStopRecording: () -> Unit,
     onBack: () -> Unit
 ) {
     val listState = rememberLazyListState()
+    val speakerIds = remember(transcriptLines, partialSpeakerId) {
+        (transcriptLines.mapNotNull { it.speakerId } + listOfNotNull(partialSpeakerId)).distinct()
+    }
+    val speakerIndexOf: (String?) -> Int = { id ->
+        id?.let { speakerIds.indexOf(it) }?.takeIf { it >= 0 } ?: 0
+    }
 
     // 自动滚动到底部
     LaunchedEffect(transcriptLines.size, partialText) {
@@ -190,6 +238,8 @@ private fun RecordingActiveContent(
             tensionLevel = tensionLevel,
             tensionScore = tensionScore,
             asrStatus = asrStatus,
+            asrErrorMessage = asrErrorMessage,
+            audioSource = audioSource,
             onBack = onBack
         )
 
@@ -204,7 +254,7 @@ private fun RecordingActiveContent(
         )
 
         // 分隔线
-        Divider(
+        HorizontalDivider(
             color = Color.White.copy(alpha = 0.08f),
             modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)
         )
@@ -221,9 +271,10 @@ private fun RecordingActiveContent(
         ) {
             // 已完成的转写
             items(transcriptLines.size) { index ->
+                val line = transcriptLines[index]
                 TranscriptBubble(
-                    text = transcriptLines[index],
-                    isAlternate = index % 2 == 1,
+                    text = line.text,
+                    speakerIndex = speakerIndexOf(line.speakerId),
                     isFinal = true
                 )
             }
@@ -233,7 +284,7 @@ private fun RecordingActiveContent(
                 item {
                     TranscriptBubble(
                         text = partialText,
-                        isAlternate = transcriptLines.size % 2 == 1,
+                        speakerIndex = speakerIndexOf(partialSpeakerId),
                         isFinal = false
                     )
                 }
@@ -249,14 +300,20 @@ private fun RecordingActiveContent(
                         contentAlignment = Alignment.Center
                     ) {
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            val isAsrOk = asrStatus == "转写已连接" || asrStatus == "转写中"
+                            val (title, subtitle) = when {
+                                asrErrorMessage != null -> "转写服务不可用" to (asrErrorMessage ?: "")
+                                !isAsrOk -> "转写未连接" to "等待${asrStatus}…"
+                                else -> "正在聆听…" to "开始说话，语音将实时转写"
+                            }
                             Text(
-                                "正在聆听…",
+                                title,
                                 style = MaterialTheme.typography.bodyLarge,
-                                color = Color.White.copy(alpha = 0.4f)
+                                color = if (isAsrOk) Color.White.copy(alpha = 0.4f) else RecWarning.copy(alpha = 0.6f)
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Text(
-                                "开始说话，语音将实时转写",
+                                subtitle,
                                 style = MaterialTheme.typography.bodySmall,
                                 color = Color.White.copy(alpha = 0.25f)
                             )
@@ -283,6 +340,8 @@ private fun RecordingTopBar(
     tensionLevel: TensionLevel,
     tensionScore: Int,
     asrStatus: String,
+    asrErrorMessage: String?,
+    audioSource: AudioSource,
     onBack: () -> Unit
 ) {
     val minutes = durationSeconds / 60
@@ -292,6 +351,14 @@ private fun RecordingTopBar(
         TensionLevel.ATTENTION -> RecWarning
         TensionLevel.SUSPECTED -> RecWarning
         TensionLevel.SEVERE -> RecDanger
+    }
+
+    val isAsrConnected = asrStatus == "转写已连接" || asrStatus == "转写中"
+    val asrLabel = when {
+        asrErrorMessage != null -> "转写不可用"
+        audioSource == AudioSource.SYSTEM_SPEECH -> "系统语音"
+        audioSource == AudioSource.PHONE_MIC -> "讯飞转写"
+        else -> "讯飞转写"
     }
 
     Row(
@@ -322,6 +389,33 @@ private fun RecordingTopBar(
         )
 
         Spacer(modifier = Modifier.weight(1f))
+
+        // ASR 连接状态指示器
+        Surface(
+            color = if (isAsrConnected) RecTeal.copy(alpha = 0.15f) else RecWarning.copy(alpha = 0.15f),
+            shape = RoundedCornerShape(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(6.dp)
+                        .clip(CircleShape)
+                        .background(if (isAsrConnected) RecTeal else RecWarning)
+                )
+                Spacer(modifier = Modifier.width(4.dp))
+                Text(
+                    text = asrLabel,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = if (isAsrConnected) RecTeal else RecWarning,
+                    maxLines = 1
+                )
+            }
+        }
+
+        Spacer(modifier = Modifier.width(6.dp))
 
         // 分段计数
         Surface(
@@ -431,23 +525,29 @@ private fun generateRandomAnimSpec(): AnimSpec {
 @Composable
 private fun TranscriptBubble(
     text: String,
-    isAlternate: Boolean,
+    speakerIndex: Int,
     isFinal: Boolean
 ) {
-    val bubbleColor = if (isAlternate) RecDarkCard else RecTealDim.copy(alpha = 0.3f)
+    val isFirstSpeaker = speakerIndex == 0
+    val bubbleColor = when (speakerIndex) {
+        0 -> RecTealDim.copy(alpha = 0.35f)
+        1 -> RecWarning.copy(alpha = 0.24f)
+        2 -> Color(0xFF7E57C2).copy(alpha = 0.28f)
+        else -> Color(0xFF4DB6AC).copy(alpha = 0.26f)
+    }
     val textColor = Color.White.copy(alpha = if (isFinal) 0.9f else 0.5f)
 
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = if (isAlternate) Arrangement.End else Arrangement.Start
+        horizontalArrangement = if (isFirstSpeaker) Arrangement.End else Arrangement.Start
     ) {
         Surface(
             color = bubbleColor,
             shape = RoundedCornerShape(
                 topStart = 16.dp,
                 topEnd = 16.dp,
-                bottomStart = if (isAlternate) 16.dp else 4.dp,
-                bottomEnd = if (isAlternate) 4.dp else 16.dp
+                bottomStart = if (isFirstSpeaker) 16.dp else 4.dp,
+                bottomEnd = if (isFirstSpeaker) 4.dp else 16.dp
             ),
             modifier = Modifier.widthIn(max = 300.dp)
         ) {
@@ -544,6 +644,227 @@ private fun PulseCircle(isActive: Boolean) {
                     else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f)
                 )
             }
+        }
+    }
+}
+
+// ========== 当前音频来源卡片 ==========
+@Composable
+private fun AudioSourceCard(
+    audioSource: AudioSource,
+    headsetState: HeadsetState,
+    isHeadsetReady: Boolean,
+    onSelect: (AudioSource) -> Unit,
+    onConnect: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val (title, subtitle, icon) = when (audioSource) {
+        AudioSource.HEADSET -> Triple(
+            "耳机",
+            if (isHeadsetReady) {
+                val power = if (headsetState.leftPower >= 0) {
+                    " · L${headsetState.leftPower}% R${headsetState.rightPower}%"
+                } else ""
+                "已就绪$power"
+            } else "等待连接，点此选择或重新连接",
+            Icons.Default.Bluetooth
+        )
+        AudioSource.PHONE_MIC -> Triple(
+            "手机麦克风",
+            "讯飞云端转写",
+            Icons.Default.PhoneAndroid
+        )
+        AudioSource.SYSTEM_SPEECH -> Triple(
+            "系统语音",
+            "手机系统语音识别",
+            Icons.Default.SettingsVoice
+        )
+    }
+
+    Box(modifier = modifier) {
+        Card(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable { expanded = true },
+            shape = RoundedCornerShape(14.dp),
+            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.primary,
+                    modifier = Modifier.size(22.dp)
+                )
+                Spacer(Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "音频来源：$title",
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Text(
+                        text = subtitle,
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (audioSource == AudioSource.HEADSET && !isHeadsetReady) {
+                    TextButton(onClick = onConnect) {
+                        Text("连接耳机", fontSize = 12.sp)
+                    }
+                } else {
+                    Text(
+                        text = "切换 ›",
+                        fontSize = 12.sp,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                }
+            }
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text("耳机（Viaim）", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(
+                            if (isHeadsetReady) "当前已连接，优先使用耳机麦克风"
+                            else "未连接，选择后尝试连接",
+                            fontSize = 11.sp,
+                            color = TextSecondary
+                        )
+                    }
+                },
+                onClick = {
+                    onSelect(AudioSource.HEADSET)
+                    if (!isHeadsetReady) onConnect()
+                    expanded = false
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text("手机麦克风 · 讯飞转写", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("使用手机麦克风，调用讯飞云端识别", fontSize = 11.sp, color = TextSecondary)
+                    }
+                },
+                onClick = {
+                    onSelect(AudioSource.PHONE_MIC)
+                    expanded = false
+                }
+            )
+            DropdownMenuItem(
+                text = {
+                    Column {
+                        Text("系统语音识别", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text("使用 Android 系统识别，不依赖耳机", fontSize = 11.sp, color = TextSecondary)
+                    }
+                },
+                onClick = {
+                    onSelect(AudioSource.SYSTEM_SPEECH)
+                    expanded = false
+                }
+            )
+        }
+    }
+}
+
+// ========== 音频源选择器 ==========
+@Composable
+private fun AudioSourceSelector(
+    selectedSource: AudioSource,
+    isHeadsetReady: Boolean,
+    onSelect: (AudioSource) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            // 系统语音
+            FilterChip(
+                selected = selectedSource == AudioSource.SYSTEM_SPEECH,
+                onClick = { onSelect(AudioSource.SYSTEM_SPEECH) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.SettingsVoice,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("系统语音", style = MaterialTheme.typography.labelLarge)
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+            // 讯飞转写
+            FilterChip(
+                selected = selectedSource == AudioSource.PHONE_MIC,
+                onClick = { onSelect(AudioSource.PHONE_MIC) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.PhoneAndroid,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text("讯飞转写", style = MaterialTheme.typography.labelLarge)
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
+            // 耳机
+            FilterChip(
+                selected = selectedSource == AudioSource.HEADSET,
+                onClick = { onSelect(AudioSource.HEADSET) },
+                label = {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(
+                            Icons.Default.Bluetooth,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            if (isHeadsetReady) "耳机已就绪" else "耳机",
+                            style = MaterialTheme.typography.labelLarge
+                        )
+                    }
+                },
+                modifier = Modifier.weight(1f),
+                colors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
+                )
+            )
         }
     }
 }

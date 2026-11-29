@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Description
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -31,9 +32,11 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
@@ -71,6 +74,7 @@ fun RoundReviewScreen(
     onPatientClick: (Long) -> Unit,
     onNavigateBack: () -> Unit,
     onNavigateToCalendar: () -> Unit,
+    onNavigateToTemplates: () -> Unit,
     viewModel: RoundReviewViewModel = hiltViewModel()
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -116,6 +120,15 @@ fun RoundReviewScreen(
                         }
                         return@Column
                     }
+
+                    // 模板选择器
+                    TemplateSelector(
+                        templates = uiState.templates,
+                        selectedTemplateId = uiState.selectedTemplateId,
+                        onSelectTemplate = { viewModel.selectTemplate(it) },
+                        onNavigateToTemplates = onNavigateToTemplates,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
 
                     val hasMatched = uiState.matchedCount > 0
                     Button(
@@ -195,10 +208,117 @@ fun RoundReviewScreen(
                         onMatchPatient = { segmentId, patientId, patientName ->
                             viewModel.matchPatient(segmentId, patientId, patientName)
                         },
+                        onUnmatchPatient = { segmentId ->
+                            viewModel.unmatchPatient(segmentId)
+                        },
                         onPatientClick = onPatientClick
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun TemplateSelector(
+    templates: List<com.example.wardround.data.local.entity.MedicalTemplateEntity>,
+    selectedTemplateId: Long,
+    onSelectTemplate: (Long) -> Unit,
+    onNavigateToTemplates: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val selectedTemplate = templates.find { it.id == selectedTemplateId }
+    val displayText = selectedTemplate?.let { if (it.isPreset) "[预置] ${it.name}" else it.name }
+        ?: "默认模板（按疾病类型）"
+
+    Card(
+        modifier = modifier.fillMaxWidth().clickable { expanded = true },
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = SurfaceVariant)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(
+                    Icons.Filled.Description,
+                    contentDescription = null,
+                    tint = TextSecondary,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(Modifier.width(8.dp))
+                Column {
+                    Text(
+                        text = "病程记录模板",
+                        fontSize = 11.sp,
+                        color = TextSecondary
+                    )
+                    Text(
+                        text = displayText,
+                        fontSize = 13.sp,
+                        color = TextPrimary,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            Text(text = "▼", fontSize = 12.sp, color = TextSecondary)
+        }
+
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "默认模板（按疾病类型）",
+                        fontWeight = if (selectedTemplateId == 0L) FontWeight.Bold else FontWeight.Normal
+                    )
+                },
+                onClick = {
+                    onSelectTemplate(0)
+                    expanded = false
+                }
+            )
+            if (templates.isNotEmpty()) {
+                HorizontalDivider()
+                templates.forEach { template ->
+                    DropdownMenuItem(
+                        text = {
+                            Text(
+                                text = if (template.isPreset) "[预置] ${template.name}" else template.name,
+                                fontWeight = if (template.id == selectedTemplateId) FontWeight.Bold else FontWeight.Normal
+                            )
+                        },
+                        onClick = {
+                            onSelectTemplate(template.id)
+                            expanded = false
+                        }
+                    )
+                }
+            }
+            HorizontalDivider()
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        "管理模板...",
+                        color = Primary,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                },
+                onClick = {
+                    expanded = false
+                    onNavigateToTemplates()
+                }
+            )
         }
     }
 }
@@ -324,10 +444,13 @@ private fun SegmentMatchCard(
     segmentWithMatch: SegmentWithMatch,
     patients: List<PatientEntity>,
     onMatchPatient: (Long, Long, String) -> Unit,
+    onUnmatchPatient: (Long) -> Unit,
     onPatientClick: (Long) -> Unit
 ) {
     val segment = segmentWithMatch.segment
     val isMatched = segment.isMatched && segmentWithMatch.matchedPatient != null
+    var matchExpanded by remember { mutableStateOf(false) }
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
@@ -370,11 +493,72 @@ private fun SegmentMatchCard(
             Spacer(Modifier.height(8.dp))
 
             if (isMatched) {
-                // 已匹配：显示患者信息
-                MatchedPatientInfo(
-                    patient = segmentWithMatch.matchedPatient!!,
-                    onClick = { onPatientClick(segmentWithMatch.matchedPatient!!.id) }
-                )
+                val patient = segmentWithMatch.matchedPatient!!
+                val isNewPatient = segmentWithMatch.isNewPatient
+
+                // 已匹配：显示患者信息，点击可更换
+                Box {
+                    MatchedPatientInfo(
+                        patient = patient,
+                        isNewPatient = isNewPatient,
+                        onClick = { matchExpanded = true }
+                    )
+
+                    DropdownMenu(
+                        expanded = matchExpanded,
+                        onDismissRequest = { matchExpanded = false }
+                    ) {
+                        // 当前匹配信息
+                        DropdownMenuItem(
+                            text = {
+                                Column {
+                                    Text(
+                                        "当前：${patient.name} · ${patient.bedNumber}床",
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 14.sp
+                                    )
+                                    Text(
+                                        if (isNewPatient) "（自动新建）" else "（已有患者）",
+                                        fontSize = 12.sp,
+                                        color = TextSecondary
+                                    )
+                                }
+                            },
+                            onClick = { matchExpanded = false },
+                            enabled = false
+                        )
+                        HorizontalDivider()
+                        // 其他已有患者
+                        patients.filter { it.id != patient.id }.forEach { otherPatient ->
+                            DropdownMenuItem(
+                                text = {
+                                    Text("${otherPatient.name} · ${otherPatient.bedNumber}床 · ${otherPatient.diseaseType.displayName}")
+                                },
+                                onClick = {
+                                    matchExpanded = false
+                                    onMatchPatient(segment.id, otherPatient.id, otherPatient.name)
+                                }
+                            )
+                        }
+                        if (patients.any { it.id != patient.id }) {
+                            HorizontalDivider()
+                        }
+                        // 取消匹配
+                        DropdownMenuItem(
+                            text = {
+                                Text(
+                                    "取消匹配",
+                                    color = Warning,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            },
+                            onClick = {
+                                matchExpanded = false
+                                onUnmatchPatient(segment.id)
+                            }
+                        )
+                    }
+                }
             } else {
                 // 未匹配：显示转写文本预览 + 匹配下拉
                 UnmatchedSegmentContent(
@@ -391,6 +575,7 @@ private fun SegmentMatchCard(
 @Composable
 private fun MatchedPatientInfo(
     patient: PatientEntity,
+    isNewPatient: Boolean,
     onClick: () -> Unit
 ) {
     Row(
@@ -410,17 +595,35 @@ private fun MatchedPatientInfo(
                 text = patient.name.take(1),
                 fontSize = 18.sp,
                 fontWeight = FontWeight.Bold,
-                color = Success
+                color = if (isNewPatient) Primary else Success
             )
         }
         Spacer(Modifier.width(8.dp))
-        Column {
-            Text(
-                text = patient.name,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = TextPrimary
-            )
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = patient.name,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = TextPrimary
+                )
+                Spacer(Modifier.width(6.dp))
+                Box(
+                    modifier = Modifier
+                        .background(
+                            color = if (isNewPatient) Primary.copy(alpha = 0.12f) else Success.copy(alpha = 0.12f),
+                            shape = RoundedCornerShape(4.dp)
+                        )
+                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        text = if (isNewPatient) "新建" else "已有",
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isNewPatient) Primary else Success
+                    )
+                }
+            }
             Row {
                 Text(
                     text = "${patient.bedNumber}床",
@@ -435,6 +638,12 @@ private fun MatchedPatientInfo(
                 )
             }
         }
+        // 点击切换提示
+        Text(
+            text = "切换 ▼",
+            fontSize = 11.sp,
+            color = TextHint
+        )
     }
 }
 

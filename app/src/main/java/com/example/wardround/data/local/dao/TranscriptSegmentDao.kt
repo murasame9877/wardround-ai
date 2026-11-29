@@ -26,4 +26,7 @@ interface TranscriptSegmentDao {
 
     @Query("UPDATE transcript_segments SET patientId = :patientId, patientName = :patientName, isMatched = 1 WHERE id = :id")
     suspend fun matchPatient(id: Long, patientId: Long, patientName: String)
+
+    @Query("UPDATE transcript_segments SET patientId = NULL, patientName = NULL, isMatched = 0 WHERE id = :id")
+    suspend fun unmatchPatient(id: Long)
 }

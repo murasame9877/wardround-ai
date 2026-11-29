@@ -25,6 +25,7 @@ import com.example.wardround.ui.record.RecordEditScreen
 import com.example.wardround.ui.recording.RecordingScreen
 import com.example.wardround.ui.roundreview.RoundReviewScreen
 import com.example.wardround.ui.settings.SettingsScreen
+import com.example.wardround.ui.template.TemplateManagerScreen
 
 private const val ANIM_DURATION = 300
 private val enterTransition: AnimatedContentTransitionScope<*>.() -> EnterTransition = {
@@ -66,12 +67,26 @@ fun WardRoundNavHost() {
                             label = { Text(item.label) },
                             selected = selected,
                             onClick = {
-                                navController.navigate(item.screen.route) {
-                                    popUpTo(navController.graph.findStartDestination().id) {
-                                        saveState = true
+                                val target = item.screen.route
+                                if (navController.currentDestination?.route != target) {
+                                    if (target == Screen.Home.route) {
+                                    // 直接弹回首页，避免 restoreState 把“按日期”状态又带回来
+                                    val popped = navController.popBackStack(
+                                        Screen.Home.route,
+                                        inclusive = false
+                                    )
+                                    if (!popped) {
+                                        navController.navigate(Screen.Home.route) {
+                                            launchSingleTop = true
+                                        }
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
+                                    } else {
+                                        navController.navigate(target) {
+                                            popUpTo(Screen.Home.route) { saveState = true }
+                                            launchSingleTop = true
+                                            restoreState = true
+                                        }
+                                    }
                                 }
                             }
                         )
@@ -136,6 +151,9 @@ fun WardRoundNavHost() {
                         navController.navigate(Screen.Calendar.route) {
                             popUpTo(Screen.Home.route)
                         }
+                    },
+                    onNavigateToTemplates = {
+                        navController.navigate(Screen.TemplateManager.route)
                     }
                 )
             }
@@ -226,7 +244,23 @@ fun WardRoundNavHost() {
                 popEnterTransition = popEnterTransition,
                 popExitTransition = popExitTransition
             ) {
-                SettingsScreen()
+                SettingsScreen(
+                    onNavigateToTemplates = {
+                        navController.navigate(Screen.TemplateManager.route)
+                    }
+                )
+            }
+
+            composable(
+                Screen.TemplateManager.route,
+                enterTransition = enterTransition,
+                exitTransition = exitTransition,
+                popEnterTransition = popEnterTransition,
+                popExitTransition = popExitTransition
+            ) {
+                TemplateManagerScreen(
+                    onNavigateBack = { navController.popBackStack() }
+                )
             }
         }
     }

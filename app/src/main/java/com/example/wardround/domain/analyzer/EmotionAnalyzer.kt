@@ -136,6 +136,23 @@ class EmotionAnalyzer(
     }
 
     /**
+     * 接收 SDK speaker-id 能力返回的语音情绪事件。
+     * 比文本情绪可靠，优先用于下一句冲突检测。
+     */
+    fun setExternalEmotion(label: String, confidence: Float = 0.8f) {
+        val emotion = mapLabelToEmotion(label)
+        val score = when (emotion) {
+            Emotion.ANGRY -> 0.9f
+            Emotion.DISGUSTED -> 0.75f
+            Emotion.FEARFUL -> 0.7f
+            Emotion.SAD -> 0.5f
+            Emotion.SURPRISED -> 0.2f
+            else -> 0f
+        }
+        latestAudioResult = EmotionResult(emotion, confidence, score)
+    }
+
+    /**
      * 将 emotion2vec 标签映射到 Emotion 枚举
      */
     private fun mapLabelToEmotion(label: String): Emotion {

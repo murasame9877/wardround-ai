@@ -12,9 +12,10 @@ import com.example.wardround.data.local.entity.*
         RoundRecordEntity::class,
         TranscriptSegmentEntity::class,
         ConflictEventEntity::class,
-        MedicalRecordEntity::class
+        MedicalRecordEntity::class,
+        MedicalTemplateEntity::class
     ],
-    version = 3,
+    version = 4,
     exportSchema = false
 )
 @TypeConverters(Converters::class)
@@ -24,4 +25,5 @@ abstract class WardRoundDatabase : RoomDatabase() {
     abstract fun transcriptSegmentDao(): TranscriptSegmentDao
     abstract fun conflictEventDao(): ConflictEventDao
     abstract fun medicalRecordDao(): MedicalRecordDao
+    abstract fun medicalTemplateDao(): MedicalTemplateDao
 }

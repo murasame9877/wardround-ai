@@ -105,15 +105,17 @@ class DeepSeekService @Inject constructor() {
 
     /**
      * 根据查房转写文本，调用 DeepSeek 生成病程记录
+     * @param templateContent 可选，自定义模板格式内容；为空时使用默认格式
      */
     suspend fun generateMedicalRecord(
         transcriptText: String,
         diseaseType: DiseaseType,
         patientName: String,
-        date: String
+        date: String,
+        templateContent: String = ""
     ): DeepSeekResult = withContext(Dispatchers.IO) {
         try {
-            val systemPrompt = buildSystemPrompt(diseaseType)
+            val systemPrompt = buildSystemPrompt(diseaseType, templateContent)
             val userMessage = buildUserMessage(transcriptText, patientName, date, diseaseType)
 
             val request = DeepSeekRequest(
@@ -196,6 +198,64 @@ class DeepSeekService @Inject constructor() {
     }
 
     /**
+     * 回答医生关于患者病历的自然语言提问。
+     * 只允许依据传入的病历上下文回答，找不到时明确说“病历中没有找到”。
+     */
+    suspend fun answerPatientQuestion(question: String, context: String): DeepSeekResult =
+        withContext(Dispatchers.IO) {
+            try {
+                val systemPrompt = """
+你是查房语音助手。只能依据下方「病历上下文」回答医生的问题。
+
+规则：
+1. 不得编造上下文之外的信息，不得做诊断或用药建议。
+2. 如果上下文中没有答案，明确回答“病历中没有找到相关记录”。
+3. 回答简短，控制在 120 个汉字以内；先给结论，再给患者姓名/床号或日期依据。
+4. 如果问题指向多个患者，先说明匹配到的患者，再回答；无法确定时请医生补充姓名或床号。
+
+病历上下文：
+$context
+                """.trimIndent()
+
+                val request = DeepSeekRequest(
+                    model = "deepseek-chat",
+                    messages = listOf(
+                        Message("system", systemPrompt),
+                        Message("user", question)
+                    ),
+                    temperature = 0.1,
+                    maxTokens = 512
+                )
+                val httpRequest = Request.Builder()
+                    .url(apiUrl)
+                    .addHeader("Authorization", "Bearer $apiKey")
+                    .addHeader("Content-Type", "application/json")
+                    .post(gson.toJson(request).toRequestBody("application/json".toMediaType()))
+                    .build()
+
+                val response = client.newCall(httpRequest).execute()
+                val body = response.body?.string() ?: ""
+                if (!response.isSuccessful) {
+                    return@withContext DeepSeekResult(
+                        success = false,
+                        error = "API 返回错误: ${response.code} ${response.message}"
+                    )
+                }
+                val apiResponse = gson.fromJson(body, DeepSeekResponse::class.java)
+                apiResponse.error?.let {
+                    return@withContext DeepSeekResult(false, error = it.message ?: "未知API错误")
+                }
+                val content = apiResponse.choices?.firstOrNull()?.message?.content?.trim().orEmpty()
+                if (content.isBlank()) {
+                    return@withContext DeepSeekResult(false, error = "AI 返回内容为空")
+                }
+                DeepSeekResult(success = true, content = content)
+            } catch (e: Exception) {
+                DeepSeekResult(success = false, error = "网络异常: ${e.message}")
+            }
+        }
+
+    /**
      * 从查房转写文本中提取患者基本信息（姓名、床号、入院诊断等）
      * 使用 DeepSeek 大模型精准识别口语中提到的患者信息
      */
@@ -209,7 +269,7 @@ class DeepSeekService @Inject constructor() {
 - gender: 性别（男/女）
 - bedNumber: 床号（如"12床"、"3床"等，只提取数字部分，如"12"）
 - admissionDiagnosis: 入院诊断（如"脑梗死"、"脊髓损伤"等，请转换为标准医学名称）
-- diseaseTypeStr: 疾病类型（脑梗死/关节置换术后/脊髓损伤）
+- diseaseTypeStr: 疾病类型，仅当文本明确提及时填写（脑梗死/关节置换术后/脊髓损伤）；无法判断必须留空，不要猜测
 - medicalRecordNumber: 病历号
 - birthDate: 出生日期
 - attendingPhysician: 负责主治医师姓名
@@ -220,6 +280,7 @@ class DeepSeekService @Inject constructor() {
 2. 床号如有"12床"格式，只提取数字"12"
 3. 入院诊断请转换为标准医学专业术语（如"脑梗"→"脑梗死"）
 4. 如果文本中提到了多个患者信息，只提取当前正在讨论的那位患者
+5. diseaseTypeStr 和 admissionDiagnosis 如果文本没有明确提及，必须留空，绝对不能默认成脑梗死或任何疾病
 
 请以JSON格式输出，不要附加任何解释：
 {
@@ -305,8 +366,12 @@ class DeepSeekService @Inject constructor() {
 
     // ── Prompt 构建 ──
 
-    private fun buildSystemPrompt(diseaseType: DiseaseType): String {
-        val formatSection = getFormatSection(diseaseType)
+    private fun buildSystemPrompt(diseaseType: DiseaseType, templateContent: String = ""): String {
+        val formatSection = if (templateContent.isNotBlank()) {
+            templateContent
+        } else {
+            getFormatSection(diseaseType)
+        }
         return """
 你是一名清华长庚医院康复科的主治医师。你的任务是将查房时的医患对话转写（口语），整理成一份规范的「主治医师查房记录」草稿。
 
@@ -378,6 +443,39 @@ $formatSection
     }
 
     private fun getFormatSection(diseaseType: DiseaseType): String = when (diseaseType) {
+        DiseaseType.UNKNOWN -> """
+【主治医师查房记录】
+
+【疾病类型】
+需核对（对话中未明确提及，请医生补充）
+
+【今日一般情况】
+[从对话中提取]
+
+【主诉变化】
+[与昨日/前次查房比较的变化]
+
+【查体】
+[从对话中提取的查体信息]
+
+【辅助检查】
+[影像、超声、实验室结果]
+
+【诊断】
+[从医生口述中提取]
+
+【鉴别诊断】
+[逐条列出]
+
+【康复目标与措施】
+近期目标：
+远期目标：
+康复措施：
+
+【上级医师意见】
+[如有，提取；无则填"无特殊"]
+        """.trimIndent()
+
         DiseaseType.CEREBRAL_INFARCTION -> """
 【主治医师查房记录】
 
